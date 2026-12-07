@@ -31,6 +31,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, INavigationServ
             new(PageId.Dtcs, "DTCs", Icons.Warning, NavigateTo),
             new(PageId.Terminal, "Terminal", Icons.Terminal, NavigateTo),
             new(PageId.Sniffer, "CAN Sniffer", Icons.Pulse, NavigateTo),
+            new(PageId.Graphs, "Graphs", Icons.Pulse, NavigateTo),
+            new(PageId.Adaptations, "Adaptations", Icons.Refresh, NavigateTo),
             new(PageId.DataEditor, "Data Editor", Icons.Edit, NavigateTo),
             new(PageId.Plugins, "Plugins", Icons.Plugin, NavigateTo),
         ];

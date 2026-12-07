@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Ddt4All.App.ViewModels.Graphs"
+             xmlns:vw="using:Ddt4All.App.Views.Graphs"
+             xmlns:svc="using:Ddt4All.App.Services"
+             xmlns:loc="using:Ddt4All.App.Localization"
+             x:Class="Ddt4All.App.Views.Graphs.GraphsView"
+             x:DataType="vm:GraphsViewModel">
+    <Grid RowDefinitions="Auto,*" Margin="28 24 28 20" RowSpacing="16">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <ToggleButton IsChecked="{Binding Lanes}" Content="{loc:Tr 'Separate lanes'}" />
+                <ComboBox ItemsSource="{Binding Windows}" SelectedItem="{Binding WindowSeconds}" ToolTip.Tip="{loc:Tr 'Time window (seconds)'}" />
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Classes="caption" Text="{loc:Tr 'Rate'}" VerticalAlignment="Center" />
+                    <Slider Minimum="1" Maximum="25" Value="{Binding RateHz}" Width="90" />
+                </StackPanel>
+                <Button Command="{Binding ToggleRecordingCommand}" Content="{loc:Tr 'Record'}" />
+                <Button Command="{Binding ExportCommand}" Content="{loc:Tr 'Export CSV'}" />
+                <Button Command="{Binding PauseCommand}" Content="{loc:Tr 'Pause'}" />
+                <Button Command="{Binding StopCommand}" Content="{loc:Tr 'Stop'}" />
+                <Button Command="{Binding StartCommand}" Classes="accent">
+                    <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static svc:Icons.Pulse}" Width="14" Height="14" /><TextBlock Text="{loc:Tr 'Start'}" /></StackPanel>
+                </Button>
+            </StackPanel>
+            <StackPanel Spacing="2">
+                <TextBlock Classes="h1" Text="{loc:Tr 'Graphs'}" />
+                <TextBlock Classes="muted" Text="{Binding EcuName}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="340,*" ColumnSpacing="16">
+            <Border Classes="card" Padding="0" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,Auto,*">
+                    <TextBox Text="{Binding Search}" Margin="12 12 12 6" PlaceholderText="{loc:Tr 'Filter parameters (lambda, injection...)'}" />
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding Presets}" Margin="12 0 12 8">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Button Content="{Binding}" Margin="0 0 4 4" Padding="8 2" FontSize="11"
+                                        Command="{Binding $parent[UserControl].((vm:GraphsViewModel)DataContext).SetSearchCommand}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Parameters}" Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GraphParam">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto" Height="40" ColumnSpacing="8">
+                                    <CheckBox IsChecked="{Binding IsChecked}" Margin="8 0 0 0" />
+                                    <Border Grid.Column="1" Width="10" Height="10" CornerRadius="5" Background="{Binding Swatch}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                                        <TextBlock Text="{Binding RequestName}" Classes="muted" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0 0 10 0">
+                                        <TextBlock Text="{Binding Current}" Classes="mono" FontSize="12" HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding Range}" Classes="muted" FontSize="9" HorizontalAlignment="Right" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="20" IsHitTestVisible="False" IsVisible="{Binding NoEcu}"
+                               Text="{loc:Tr 'Open an engine ECU in the ECU Browser, then pick parameters to plot.'}" />
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="card" Padding="8">
+                <Grid RowDefinitions="*,Auto">
+                    <vw:MultiTraceChart x:Name="Chart" Lanes="{Binding Lanes}"
+                                        TextBrush="{DynamicResource TextMutedBrush}" GridBrush="{DynamicResource BorderBrush}" />
+                    <TextBlock Grid.Row="1" Classes="muted" FontSize="11" Text="{Binding Status}" Margin="4 4 0 0" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

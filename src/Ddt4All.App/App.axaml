@@ -4,6 +4,8 @@
              xmlns:views="using:Ddt4All.App.Views"
              xmlns:vms="using:Ddt4All.App.ViewModels.Screens"
              xmlns:views_screens="using:Ddt4All.App.Views.Screens"
+             xmlns:vmg="using:Ddt4All.App.ViewModels.Graphs"
+             xmlns:views_graphs="using:Ddt4All.App.Views.Graphs"
              xmlns:vmp="using:Ddt4All.App.ViewModels.Plugins"
              xmlns:views_plugins="using:Ddt4All.App.Views.Plugins"
              x:Class="Ddt4All.App.App"
@@ -26,6 +28,8 @@
         <DataTemplate DataType="vm:DtcViewModel"><views:DtcView /></DataTemplate>
         <DataTemplate DataType="vm:TerminalViewModel"><views:TerminalView /></DataTemplate>
         <DataTemplate DataType="vm:SnifferViewModel"><views:SnifferView /></DataTemplate>
+        <DataTemplate DataType="vm:AdaptationsViewModel"><views:AdaptationsView /></DataTemplate>
+        <DataTemplate DataType="vmg:GraphsViewModel"><views_graphs:GraphsView /></DataTemplate>
         <DataTemplate DataType="vm:LogViewModel"><views:LogView /></DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
         <DataTemplate DataType="vm:AboutViewModel"><views:AboutView /></DataTemplate>

@@ -17,7 +17,7 @@ public enum LiveState { Stopped, Running, Paused }
 /// </summary>
 public sealed class ScreenLiveEngine : IDisposable
 {
-    public const int HistoryLength = 240;
+    public const int HistoryLength = 1800;
     public const int MaxRecordedRows = 200_000;
 
     private sealed class Binding

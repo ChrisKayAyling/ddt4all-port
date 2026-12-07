@@ -69,4 +69,4 @@ public interface INavigationService
     void NavigateTo(PageId page);
 }
 
-public enum PageId { Dashboard, EcuBrowser, Screens, Requests, Dtcs, Terminal, Sniffer, DataEditor, Plugins, Logs, Settings, About }
+public enum PageId { Dashboard, EcuBrowser, Screens, Requests, Dtcs, Terminal, Sniffer, DataEditor, Plugins, Adaptations, Graphs, Logs, Settings, About }

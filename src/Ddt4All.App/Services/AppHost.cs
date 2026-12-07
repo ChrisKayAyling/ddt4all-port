@@ -99,6 +99,8 @@ public static class AppHost
             PageId.Sniffer => new SnifferViewModel(G<ISnifferService>(), G<INotificationService>()),
             PageId.DataEditor => new DataEditorViewModel(G<IEcuContext>(), G<INotificationService>(), G<IDialogService>(), G<IFilePickerService>(), G<ISettingsService>()),
             PageId.Plugins => Ddt4All.App.ViewModels.Plugins.PluginsViewModel.Create(G<IEcuCatalogService>(), G<ISettingsService>(), G<IConnectionService>(), G<SessionState>(), G<INotificationService>()),
+            PageId.Adaptations => new AdaptationsViewModel(G<IEcuSession>(), G<SessionState>(), G<INotificationService>(), G<IDialogService>()),
+            PageId.Graphs => new Ddt4All.App.ViewModels.Graphs.GraphsViewModel(G<Ddt4All.App.ViewModels.Screens.IScreenSession>(), G<INotificationService>(), G<IFilePickerService>()),
             PageId.Logs => new LogViewModel(G<ILogStore>()),
             PageId.Settings => new SettingsViewModel(G<ISettingsService>(), G<IThemeService>(), G<IFilePickerService>(), G<IDialogService>(), G<INotificationService>()),
             PageId.About => new AboutViewModel(),

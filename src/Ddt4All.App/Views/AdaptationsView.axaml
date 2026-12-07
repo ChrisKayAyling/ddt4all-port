@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Ddt4All.App.ViewModels"
+             xmlns:svc="using:Ddt4All.App.Services"
+             xmlns:loc="using:Ddt4All.App.Localization"
+             x:Class="Ddt4All.App.Views.AdaptationsView"
+             x:DataType="vm:AdaptationsViewModel">
+    <Grid RowDefinitions="Auto,*" Margin="28 24 28 20" RowSpacing="16">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                <Border Classes="pill" IsVisible="{Binding !IsExpert}" ToolTip.Tip="{loc:Tr 'Turn on Expert mode in the header to send resets.'}">
+                    <TextBlock Text="{loc:Tr 'Expert mode required'}" FontSize="11" />
+                </Border>
+            </StackPanel>
+            <StackPanel Spacing="2">
+                <TextBlock Classes="h1" Text="{loc:Tr 'Adaptations'}" />
+                <TextBlock Classes="muted" Text="{Binding EcuName}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,380" ColumnSpacing="16">
+            <Border Classes="card" Padding="0" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="12" ColumnSpacing="12">
+                        <TextBox Text="{Binding Search}" PlaceholderText="{loc:Tr 'Search requests (name or hex)...'}" />
+                        <CheckBox Grid.Column="1" IsChecked="{Binding ShowAll}" Content="{loc:Tr 'Show all write requests'}" />
+                    </Grid>
+                    <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Candidates}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ResetCandidate">
+                                <Grid Height="44" ColumnDefinitions="*,110,150">
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Margin="16 0 8 0" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hex}" Classes="mono muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="2" Classes="pill" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding Badge, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Text="{Binding Badge}" FontSize="11" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" IsHitTestVisible="False" IsVisible="{Binding NoEcu}">
+                        <TextBlock Classes="muted" Text="{loc:Tr 'Open an ECU in the ECU Browser first (engine ECU: EDC, Siemens, Sagem...).'}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Margin="24" IsHitTestVisible="False" IsVisible="{Binding HasNoCandidates}">
+                        <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" Text="{loc:Tr 'No reset-looking request in this ECU definition. Tick Show all write requests to browse them, or use the Requests page.'}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="h2" Text="{loc:Tr 'Reset adaptations'}" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Selected.Name}" />
+                    <TextBlock Classes="mono" Text="{Binding Selected.Hex}" />
+                    <TextBlock Classes="caption" Text="{loc:Tr 'Start session first (optional)'}" />
+                    <ComboBox ItemsSource="{Binding SessionRequests}" SelectedItem="{Binding SessionRequest}" HorizontalAlignment="Stretch" PlaceholderText="{loc:Tr '(none)'}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Command="{Binding RunCommand}" Classes="danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static svc:Icons.Refresh}" Width="14" Height="14" /><TextBlock Text="{loc:Tr 'Reset adaptations'}" /></StackPanel>
+                    </Button>
+                    <ProgressBar Height="2" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+                    <TextBlock Classes="caption" Text="{loc:Tr 'Result'}" />
+                    <ItemsControl ItemsSource="{Binding Log}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String"><TextBlock Classes="mono" Text="{Binding}" TextWrapping="Wrap" FontSize="11" /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
