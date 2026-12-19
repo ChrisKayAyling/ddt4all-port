@@ -299,6 +299,15 @@ public class ManufacturerTests
         await Shot("59-vag-dtcs-cleared");
         app.Get<SessionState>().IsExpertMode = false;
 
+        await app.Get<IEcuSession>().OpenAsync("vag:03");
+        await app.PumpAsync();
+        app.Page<GraphsViewModel>(PageId.Graphs).Search = "wheel speed";
+        foreach (var p in graphs.Parameters.Where(p => !p.Name.Contains("combined")).ToArray()) p.IsChecked = true;
+        await graphs.StartCommand.ExecuteAsync(null);
+        await app.PumpAsync(12000);
+        await Shot("61-vag-abs-wheel-speeds");
+        await graphs.StopCommand.ExecuteAsync(null);
+
         app.Get<IThemeService>().Apply("dark", "blue");
         await app.Main.SwitchManufacturerAsync(Bmw);
         await app.ConnectAsync();
@@ -307,7 +316,7 @@ public class ManufacturerTests
     }
 
     [AvaloniaFact]
-    public async Task Older_vw_is_scanned_and_read_but_never_cleared()
+    public async Task Older_vw_is_scanned_read_cleared_in_expert_mode_and_plotted()
     {
         using var app = new RealApp("vag");
         var bus = Ddt4All.Manufacturers.Vag.VagSimulator.CreateOlderBus();
@@ -318,19 +327,31 @@ public class ManufacturerTests
         Assert.Equal("TP2.0", engine.Protocol);
         Assert.Contains("R4 2,0L SIM", engine.IdentText);
 
-        app.Get<SessionState>().IsExpertMode = true;
         var dtc = app.Page<DtcViewModel>(PageId.Dtcs);
         await dtc.ReadAllCommand.ExecuteAsync(null);
         Assert.Contains(dtc.Items, i => i.Code == "P0420 (16804)" && i.IsActive);
-        Assert.Contains(dtc.Items, i => i.Code == "00278 (0116)" && i.Description == "");
-        await dtc.ClearCommand.ExecuteAsync(null);
-        Assert.Contains(dtc.Items, i => i.Code == "P0420 (16804)");
+        Assert.Contains(dtc.Items, i => i.Code == "00283 (011B)" && i.Description.StartsWith("Wheel speed sensor, front left"));
+        await dtc.ClearCommand.ExecuteAsync(null);                              // not in expert mode: nothing is sent
         Assert.All(bus.Ecus.OfType<Ddt4All.Comms.Simulation.FakeVwTpEcu>(), e => Assert.DoesNotContain(e.Script.Received, r => r[0] == 0x14));
-        Assert.NotEmpty(await app.Get<IModuleDiagnosticsService>().ClearAsync(["vag:tp01"]));
+        app.Get<SessionState>().IsExpertMode = true;
+        await dtc.ClearCommand.ExecuteAsync(null);
+        Assert.Empty(dtc.Items);
+        app.Get<SessionState>().IsExpertMode = false;
 
         // the generated screen reads the unit
         await app.Get<IEcuSession>().OpenAsync("vag:tp01");
         var rsp = await Task.Run(() => app.Get<IEcuSession>().Transport!.RequestAsync(new byte[] { 0x1A, 0x9B }).AsTask());
         Assert.Equal(0x5A, rsp[0]);
+
+        // wheel speeds of the ABS on the graph
+        await app.Get<IEcuSession>().OpenAsync("vag:tp03");
+        await app.PumpAsync();
+        var graphs = app.Page<GraphsViewModel>(PageId.Graphs);
+        graphs.Search = "wheel speed";
+        Assert.Equal(4, graphs.Parameters.Count);
+        foreach (var p in graphs.Parameters.ToArray()) p.IsChecked = true;
+        await graphs.StartCommand.ExecuteAsync(null);
+        await app.WaitAsync(() => graphs.Parameters.All(p => p.Current.EndsWith(" km/h")));
+        await graphs.StopCommand.ExecuteAsync(null);
     }
 }

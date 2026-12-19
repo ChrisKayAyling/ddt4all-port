@@ -38,6 +38,11 @@ public sealed class EcuData : INamed
     /// strings have no fixed length). Only used by generated definitions (VAG, BMW); kept in JSON files as "variablelength", XML has no room for it.
     /// </summary>
     public bool VariableLength { get; set; }
+    /// <summary>
+    /// Three bytes of a VW measuring block: formula number and two value bytes, see <see cref="KwpMeasuringValue"/>. The value carries its own unit.
+    /// When <see cref="Unit"/> is set, only values in that unit count as numbers. Only used by generated definitions; kept in JSON files as "measuringvalue".
+    /// </summary>
+    public bool MeasuringValue { get; set; }
     /// <summary>Scale step.</summary>
     public double Step { get; set; } = 1.0;
     /// <summary>Scale offset.</summary>
@@ -109,6 +114,12 @@ public sealed class EcuData : INamed
     public bool TryGetNumeric(ReadOnlySpan<byte> frame, DataItem item, ByteOrder ecuOrder, out double value)
     {
         value = 0;
+        if (MeasuringValue)
+        {
+            int p = item.FirstByte - 1;
+            return p >= 0 && p + 3 <= frame.Length && KwpMeasuringValue.TryDecode(frame[p], frame[p + 1], frame[p + 2], out value, out var unit)
+                   && (Unit.Length == 0 || unit == Unit);
+        }
         if (BytesAscii || VariableLength || BitsCount > 64 || !TryGetRaw(frame, item, ecuOrder, out ulong raw)) return false;
         double dv = ScaleInput(raw);
         if (!Scaled) { value = dv; return true; }
@@ -127,6 +138,11 @@ public sealed class EcuData : INamed
     public string? GetDisplayValue(ReadOnlySpan<byte> frame, DataItem item, ByteOrder ecuOrder)
     {
         if (VariableLength) return GetVariableLengthValue(frame, item);
+        if (MeasuringValue)
+        {
+            int p = item.FirstByte - 1;
+            return p < 0 || p + 3 > frame.Length ? null : KwpMeasuringValue.Format(frame[p], frame[p + 1], frame[p + 2]);
+        }
         int len = RawByteLength;
         if (len <= 0) return null;
         Span<byte> buf = len <= 256 ? stackalloc byte[len] : new byte[len];

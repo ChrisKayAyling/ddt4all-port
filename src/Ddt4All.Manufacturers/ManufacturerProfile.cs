@@ -22,8 +22,8 @@ public sealed record ModuleDefinition(ManufacturerId Manufacturer, string Key, s
     public IReadOnlyList<LiveValue> LiveValues { get; init; } = [];
     /// <summary>Speaks KWP2000 instead of UDS.</summary>
     public bool IsKwp { get; init; }
-    /// <summary>Clearing is off for KWP2000 units until reading them has proved itself on real cars.</summary>
-    public bool CanClear => !IsKwp;
+    /// <summary>Known contents of measuring blocks (KWP2000): block number to the names of its fields and the unit they share.</summary>
+    public IReadOnlyDictionary<int, (string[] Names, string Unit)> MeasuringBlocks { get; init; } = new Dictionary<int, (string[], string)>();
     /// <summary>Key of the UDS table entry for the same unit; a scan does not look for it again when that one answered.</summary>
     public string? SameAs { get; init; }
     /// <summary>Nothing is known about this address: a scan uses the name the unit reports.</summary>
@@ -35,8 +35,8 @@ public enum IdentFormat { Ascii, Hex }
 /// <summary>An identification record read with service 22.</summary>
 public sealed record IdentItem(ushort Did, string Name, IdentFormat Format = IdentFormat.Ascii, bool InSummary = false, int MaxLength = 64);
 
-/// <summary>A numeric value read with service 22: <c>raw * Step / DivideBy + Offset</c>, raw being big-endian and unsigned.</summary>
-public sealed record LiveValue(ushort Did, string Name, string Unit, int Bytes, double Step = 1, double Offset = 0, double DivideBy = 1, string Format = "0")
+/// <summary>A numeric value read with service 22: <c>raw * Step / DivideBy + Offset</c>, raw being big-endian and, unless <c>Signed</c>, unsigned. <c>At</c> is its first byte in the record.</summary>
+public sealed record LiveValue(ushort Did, string Name, string Unit, int Bytes, double Step = 1, double Offset = 0, double DivideBy = 1, string Format = "0", int At = 0, bool Signed = false)
 {
     public double Scale(uint raw) => raw * Step / DivideBy + Offset;
 }
@@ -87,12 +87,14 @@ public abstract class ManufacturerProfile
     /// <summary>As <see cref="FormatDtc(Dtc)"/>, for makers whose code numbering depends on the unit.</summary>
     public virtual string FormatDtc(ModuleDefinition m, Dtc dtc) => FormatDtc(dtc);
     public virtual string DescribeDtc(ModuleDefinition m, Dtc dtc) => DescribeDtc(dtc);
-    /// <summary>File the user can add own descriptions to (6 hex digits or P-code -> text); set by the app.</summary>
+    /// <summary>File the user can add own descriptions to (6 hex digits, P-code or the five-digit number of an older VW unit -> text); set by the app.</summary>
     public string? UserDescriptionsPath { get => _userDescriptionsPath; set { _userDescriptionsPath = value; _descriptions = null; } }
     protected virtual DtcDescriptions LoadDescriptions() => DtcDescriptions.Empty;
     private DtcDescriptions Descriptions => _descriptions ??= LoadDescriptions().With(DtcDescriptions.FromFile(UserDescriptionsPath));
     /// <summary>Plain-language text, or "" when the code is not known.</summary>
-    public string DescribeDtc(Dtc dtc) => Descriptions.Describe(dtc);
+    public virtual string DescribeDtc(Dtc dtc) => Descriptions.Describe(dtc);
+    /// <summary>Text stored under exactly this key, or "".</summary>
+    protected string DescribeKey(string key) => Descriptions.Find(key);
 
     /// <summary>A simulated car of this maker (null: the app's own ecu.zip based simulator).</summary>
     public virtual SimulatedBus? CreateSimulatedBus() => null;

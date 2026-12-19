@@ -3,7 +3,7 @@
 `src/Ddt4All.Manufacturers` holds everything that differs between car makers; it has no UI dependency.
 
 - `ManufacturerProfile`: name, module table, identification DIDs, DTC mask and format, timeouts, simulator. `ManufacturerRegistry.All` is the list in the sidebar.
-- `ModuleDiagnostics`: scan (3E 00, core modules get a slower second try), identification (22), VIN, faults (19 02), clear (14 FF FF FF, repeated in session 10 03 when refused with 22/33/7E/7F, then 10 01), freeze frames (19 04 / 19 06).
+- `ModuleDiagnostics`: scan (3E 00, core modules get a slower second try), identification (22), VIN, faults (19 02), clear (14 FF FF FF, repeated in session 10 03 when refused with 22/33/7E/7F, then 10 01; KWP2000 units see below), freeze frames (19 04 / 19 06).
 - `ModuleEcuFactory`: turns a module into an ordinary read-only `EcuFile` + `EcuLayout`, so Screens, Requests, Graphs and the Data Editor work unchanged.
 - `ModuleBus`: one lock per adapter for "address module + send", so pages that poll different modules cannot mix up control units.
 
@@ -11,7 +11,9 @@ In the app, `IManufacturerService` holds the selection. The catalog, scan and di
 
 **To add a maker:** add a `ManufacturerId`, derive from `ManufacturerProfile`, write a simulator, and add the profile to `ManufacturerRegistry.All`.
 
-Nothing below has been tried on a real car by this project.
+Tried on a real car so far: finding and reading the units of a 2010 VW Passat, older ones over TP2.0 included. Everything else has only been run against the simulators.
+
+The sources and licences of texts and live values are in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## VW group
 
@@ -22,9 +24,15 @@ Nothing below has been tried on a real car by this project.
 1. KWP2000 over ISO-TP on 7E0/7E8 and 7E1/7E9: any answer to `1A 9B`.
 2. TP2.0 on every logical address 01-7F: channel setup on CAN id 200. Only some logical addresses match the VCDS number ([PyVCDS](https://github.com/MartijnD92/PyVCDS) lists seven of them), so the others carry the name the unit reports.
 
-Identification is `1A 9B` (or `1A 91`), faults `18 02 FF 00` (or `18 00 FF 00`), session `10 89`. Nothing else is sent; `ModuleDefinition.CanClear` is false for all of them. The adapter must acknowledge each frame within about 100 ms, so we ask for one frame per acknowledgement, and fall back to 15 frames and 1 s for units that ignore that. To see every frame, set the log level to Trace.
+Identification is `1A 9B` (or `1A 91`), faults `18 02 FF 00` (or `18 00 FF 00`), session `10 89`. Clearing is `14 FF 00`, repeated once after `10 89` when the unit refuses. The adapter must acknowledge each frame within about 100 ms, so we ask for one frame per acknowledgement, and fall back to 15 frames and 1 s for units that ignore that. To see every frame, set the log level to Trace.
+
+**Fault numbers.** `18 02` gives VW's five-digit numbers. From 16384 on they stand for P-codes (16384 = P0000, 17408 = P1000). `18 00` gives powertrain codes as P-codes, which are converted to the same numbering. The low half of the status byte says what is wrong (open circuit, short circuit, implausible signal and so on) and is added to the text.
+
+**Measuring blocks.** `21 nn` returns up to four fields of three bytes: formula number and two values. `KwpMeasuringValue` decodes them, so value and unit come from the control unit, but what a field means does not. The definition offers blocks 001-125 as "Block 012 value 3". Only block 001 of the ABS has names (wheel speed front left, front right, rear left, rear right): that is the usual layout, but we found no documentation for each ABS version. Check it by turning one wheel. A field that does not report km/h is not plotted as a wheel speed.
 
 ### UDS units
+
+Codes of UDS units: generic ones and P1xxx have texts. For other maker codes only the kind of fault (third byte) is shown.
 
 500 kbit/s, 11-bit ids, ISO-TP, frames padded to 8 bytes with 55. Answers come on request + 6A, or request + 8 for the 7Ex units. "Common" modules are in the quick scan.
 
@@ -94,7 +102,7 @@ CAN ids come from the ODIS-derived list [vag-uds-ids](https://github.com/ConnorH
 | BD | High-voltage charge management | 765 | 7CF |  |
 | C6 | High-voltage charger | 744 | 7AE |  |
 
-Identification: F187 part number, F189 software version, F191 / F1A3 hardware, F197 system name, F18C serial number, F190 VIN, F19E / F1A2 ASAM/ODX file, F17C FAZIT, F1AA, F1AD engine code, 0600 coding, F186 session. Live data: F400 + OBD PID with the SAE J1979 scaling. A module that does not support a value shows it as an error.
+Identification: F187 part number, F189 software version, F191 / F1A3 hardware, F197 system name, F18C serial number, F190 VIN, F19E / F1A2 ASAM/ODX file, F17C FAZIT, F1AA, F1AD engine code, 0600 coding, F186 session. Live data of engine and gearbox: F400 + OBD PID with the SAE J1979 scaling. Other modules: `VagLiveValues`, identifiers that several models share. ABS wheel speeds are 1800-1803, or all four in 03E8 ("combined") on some newer cars; most models scale them by 1/10 km/h, some differently, so compare with the speedometer. A module that does not support a value shows it as an error.
 
 ## BMW
 

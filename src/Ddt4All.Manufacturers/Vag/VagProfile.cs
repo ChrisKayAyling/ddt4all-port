@@ -23,11 +23,11 @@ public sealed class VagProfile : ManufacturerProfile
     private static readonly ModuleDefinition[] Table =
     [
         M("01", "Engine electronics", "Powertrain", 0x7E0, 0x7E8, core: true, live: ObdValues.All),
-        M("02", "Transmission electronics", "Powertrain", 0x7E1, 0x7E9, core: true, live: Vehicle),
-        M("03", "ABS brakes", "Chassis", 0x713, 0x77D, core: true),
+        M("02", "Transmission electronics", "Powertrain", 0x7E1, 0x7E9, core: true, live: [.. Vehicle, .. VagLiveValues.Gearbox]),
+        M("03", "ABS brakes", "Chassis", 0x713, 0x77D, core: true, live: VagLiveValues.Abs),
         M("05", "Access / start authorisation", "Body", 0x732, 0x79C),
         M("06", "Seat memory, passenger side", "Comfort", 0x74D, 0x7B7),
-        M("08", "Climate control", "Comfort", 0x746, 0x7B0, core: true),
+        M("08", "Climate control", "Comfort", 0x746, 0x7B0, core: true, live: VagLiveValues.Climate),
         M("09", "Central electronics", "Body", 0x70E, 0x778, core: true),
         M("0E", "Media player 1", "Infotainment", 0x770, 0x7DA),
         M("10", "Parking aid / park assist", "Driver assistance", 0x70A, 0x774, core: true),
@@ -36,14 +36,14 @@ public sealed class VagProfile : ManufacturerProfile
         M("14", "Wheel damper electronics", "Chassis", 0x772, 0x7DC),
         M("15", "Airbag", "Body", 0x715, 0x77F, core: true),
         M("16", "Steering column electronics", "Body", 0x70C, 0x776, core: true),
-        M("17", "Instrument cluster", "Body", 0x714, 0x77E, core: true),
+        M("17", "Instrument cluster", "Body", 0x714, 0x77E, core: true, live: VagLiveValues.Cluster),
         M("18", "Auxiliary / parking heater", "Comfort", 0x76A, 0x7D4),
-        M("19", "CAN gateway", "Body", 0x710, 0x77A, core: true),
+        M("19", "CAN gateway", "Body", 0x710, 0x77A, core: true, live: VagLiveValues.Gateway),
         M("1B", "Active steering", "Chassis", 0x716, 0x780),
         M("1C", "Position sensing", "Infotainment", 0x750, 0x7BA),
         M("20", "High beam assist", "Driver assistance", 0x730, 0x79A),
         M("20-2", "High beam assist (alternative id)", "Driver assistance", 0x748, 0x7B2),
-        M("22", "All-wheel drive", "Powertrain", 0x70F, 0x779),
+        M("22", "All-wheel drive", "Powertrain", 0x70F, 0x779, live: VagLiveValues.AllWheelDrive),
         M("22-2", "All-wheel drive (alternative id)", "Powertrain", 0x71D, 0x787),
         M("25", "Immobiliser", "Body", 0x711, 0x77B),
         M("26", "Electric roof", "Body", 0x72D, 0x797),
@@ -54,7 +54,7 @@ public sealed class VagProfile : ManufacturerProfile
         M("37", "Navigation", "Infotainment", 0x76C, 0x7D6),
         M("3C", "Lane change assist", "Driver assistance", 0x74E, 0x7B8),
         M("42", "Door electronics, driver side", "Body", 0x74A, 0x7B4, core: true),
-        M("44", "Steering assist", "Chassis", 0x712, 0x77C, core: true),
+        M("44", "Steering assist", "Chassis", 0x712, 0x77C, core: true, live: VagLiveValues.Steering),
         M("46", "Central module, comfort system", "Comfort", 0x70D, 0x777),
         M("47", "Sound system", "Infotainment", 0x76F, 0x7D9),
         M("51", "Electric drive", "Powertrain", 0x7E6, 0x7EE, live: Vehicle),
@@ -126,10 +126,19 @@ public sealed class VagProfile : ManufacturerProfile
         return m.Category == "Powertrain" && Kwp.ToPCode(dtc) is { } p ? $"{p.Text} ({number})" : $"{number} ({dtc.Raw:X4})";
     }
 
-    public override string DescribeDtc(ModuleDefinition m, Dtc dtc) =>
-        !m.IsKwp ? DescribeDtc(dtc) : m.Category == "Powertrain" && Kwp.ToPCode(dtc) is { } p ? DescribeDtc(p) : "";
+    /// <summary>The maker's own codes have no free text, but their third byte still says what kind of fault it is.</summary>
+    public override string DescribeDtc(Dtc dtc) =>
+        base.DescribeDtc(dtc) is { Length: > 0 } text ? text : dtc.Length == 3 ? DtcDescriptions.FailureType((byte)dtc.Raw) : "";
 
-    protected override DtcDescriptions LoadDescriptions() => DtcDescriptions.Sae;
+    public override string DescribeDtc(ModuleDefinition m, Dtc dtc)
+    {
+        if (!m.IsKwp) return DescribeDtc(dtc);
+        if (m.Category == "Powertrain" && Kwp.ToPCode(dtc) is { } p) return DescribeDtc(p);
+        string text = DescribeKey($"{dtc.Raw:00000}"), symptom = Kwp.Symptom(dtc.Status);
+        return text.Length == 0 || symptom.Length == 0 ? text + symptom : $"{text} - {symptom}";
+    }
+
+    protected override DtcDescriptions LoadDescriptions() => DtcDescriptions.Vag;
 
     public override SimulatedBus CreateSimulatedBus() => VagSimulator.CreateBus();
 }

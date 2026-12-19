@@ -14,7 +14,9 @@ public static class VagSimulator
         AddEngine(bus);
         Add(bus, "02", "0CW 000 000 B", "0002", "GSG DSG SIM", "EV_TCMSIM021")
             .Moving(0xF40D, 1, _ => 0).Moving(0xF442, 2, _ => 14050);
-        Add(bus, "03", "5Q0 000 000 C", "0003", "ESC SIM", "EV_BrakeSIM", (0x403500, 0x08));
+        Add(bus, "03", "5Q0 000 000 C", "0003", "ESC SIM", "EV_BrakeSIM", (0x403500, 0x08))
+            .Moving(0x1800, 2, n => WheelSpeed(n, 0) * 10).Moving(0x1801, 2, n => WheelSpeed(n, 1) * 10)
+            .Moving(0x1802, 2, n => WheelSpeed(n, 2) * 10).Moving(0x1803, 2, n => WheelSpeed(n, 3) * 10);
         Add(bus, "08", "5G0 000 000 D", "0004", "Climatronic SIM", "EV_ClimaSIM");
         Add(bus, "09", "5Q0 000 000 E", "0005", "BCM SIM", "EV_BCMSIM")
             .Data(0x0600, [0x00, 0x00, 0x08, 0x00, 0x20, 0x44, 0x00, 0x00, 0x01, 0x10]);
@@ -41,17 +43,37 @@ public static class VagSimulator
         Add(bus, "08", "3AA 000 000 D", "0004", "Climatronic SIM", "EV_ClimaSIM");
         Add(bus, "42", "3AA 000 000 J", "0009", "Door FS SIM", "EV_DoorDriverSIM");
         bus.Add(new FakeCanEcu("gearbox", 0x7E1, 0x7E9, KwpScript("02E000000B  ", "1002", "GSG DSG SIM", "5800").Silent("3E")));
-        bus.Add(new FakeVwTpEcu("engine", 0x01, KwpScript("03L000000A  ", "1001", "R4 2,0L SIM", "5802" + "41A460" + "029920")));
-        bus.Add(new FakeVwTpEcu("ABS", 0x03, KwpScript("3C0000000C  ", "1003", "ESP SIM", "5801" + "0116E0")));
+        bus.Add(new FakeVwTpEcu("engine", 0x01, KwpScript("03L000000A  ", "1001", "R4 2,0L SIM", "5802" + "41A460" + "412B20")
+            .Block(1, n => [0x01, 40, (byte)(106 + n % 4), 0x05, 10, 188, 0x06, 100, 141, 0x17, 64, 80])));
+        bus.Add(new FakeVwTpEcu("ABS", 0x03, KwpScript("3C0000000C  ", "1003", "ESP SIM", "5801" + "011B64")
+            .Block(1, WheelSpeedBlock)));
         bus.Add(new FakeVwTpEcu("gateway", 0x1F, KwpScript("3C0000000H  ", "1004", "Gateway SIM", "5800")));
         bus.Add(new FakeVwTpEcu("tow bar", 0x2A, KwpScript("1K0000000T  ", "1005", "Towbar SIM", "5800")));
         return bus;
     }
 
+    /// <summary>Gentle driving up to about 50 km/h; in the bends the outer wheels turn a little faster.</summary>
+    private static double WheelSpeed(int n, int wheel) =>
+        Math.Max(0, 25 - 25 * Math.Cos(n / 12.0)) * (1 + (wheel % 2 == 0 ? 1 : -1) * 0.04 * Math.Sin(n / 5.0));
+
+    private static byte[] WheelSpeedBlock(int n) =>
+        Enumerable.Range(0, 4).SelectMany(w => new byte[] { 0x07, 25, (byte)Math.Round(WheelSpeed(n, w) * 4) }).ToArray();
+
+    /// <summary>A measuring block whose fields depend on how often it was read.</summary>
+    private static EcuScript Block(this EcuScript s, byte block, Func<int, byte[]> fields)
+    {
+        int n = 0;
+        return s.On($"21{block:X2}", _ => [new EcuReply([0x61, block, .. fields(n++)])]);
+    }
+
+    /// <summary>Fault memory that 14 FF 00 empties.</summary>
+    private static EcuScript WithFaults(this EcuScript s, string answer) =>
+        s.On("1802FF00", _ => [EcuReply.Of(answer)]).On("14FF00", _ => { answer = "5800"; return [EcuReply.Of("54FF00")]; });
+
     private static EcuScript KwpScript(string part, string software, string name, string dtcs) => new EcuScript { DefaultNegativeResponse = 0x11 }
         .On("1089", "5089")
         .On("1A9B", "5A9B" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(part + software)) + "00010203040506070809" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(name)))
-        .On("1802FF00", dtcs);
+        .WithFaults(dtcs);
 
     private static SimulatedModule Add(SimulatedBus bus, string key, string part, string software, string system, string odx, params (uint, byte)[] dtcs)
     {

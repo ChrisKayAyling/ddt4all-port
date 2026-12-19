@@ -86,7 +86,7 @@ public class ProfileTests
         Assert.Equal("P0299-00", Vag.FormatDtc(new Dtc(0x029900, 3, 0x2F)));
         Assert.Equal("Turbocharger underboost condition", Vag.DescribeDtc(new Dtc(0x029900, 3, 0x2F)));
         Assert.Equal("Mass air flow circuit - circuit open", Vag.DescribeDtc(new Dtc(0x010013, 3, 0x08)));
-        Assert.Equal("", Vag.DescribeDtc(new Dtc(0x9B1213, 3, 0x08)));      // maker specific: no invented text
+        Assert.Equal(DtcDescriptions.FailureType(0x13), Vag.DescribeDtc(new Dtc(0x9B1213, 3, 0x08)));  // maker specific: only the kind of fault
     }
 
     [Fact]

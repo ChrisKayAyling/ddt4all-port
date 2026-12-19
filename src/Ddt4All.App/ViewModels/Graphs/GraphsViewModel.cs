@@ -72,7 +72,7 @@ public sealed partial class GraphsViewModel : PageViewModel
     public ObservableCollection<GraphParam> Parameters { get; } = new();
     public IReadOnlyList<int> Windows { get; } = [10, 30, 60, 120, 180];
     /// <summary>Quick filters for the usual suspects.</summary>
-    public IReadOnlyList<string> Presets { get; } = ["lambda", "inject", "rail", "boost", "trim", "correct", "temp", "speed", "rpm", "pressure"];
+    public IReadOnlyList<string> Presets { get; } = ["lambda", "inject", "rail", "boost", "trim", "correct", "temp", "speed", "wheel", "rpm", "pressure"];
 
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private bool _lanes = true;

@@ -7,7 +7,8 @@ namespace Ddt4All.Manufacturers;
 public sealed class DtcDescriptions
 {
     public static DtcDescriptions Empty { get; } = new(new Dictionary<string, string>());
-    private static readonly Lazy<DtcDescriptions> LazySae = new(() => FromResource("dtc-sae.json"));
+    private static readonly Lazy<DtcDescriptions> LazySae = new(() => FromResource("dtc-generic.json").With(FromResource("dtc-sae.json")));
+    private static readonly Lazy<DtcDescriptions> LazyVag = new(() => Sae.With(FromResource("dtc-vag.json")));
     private static readonly Lazy<DtcDescriptions> LazyFailureTypes = new(() => FromResource("dtc-failure-types.json"));
     private readonly IReadOnlyDictionary<string, string> _map;
 
@@ -15,7 +16,10 @@ public sealed class DtcDescriptions
 
     /// <summary>Generic SAE J2012 / ISO 15031-6 codes, the same for every maker.</summary>
     public static DtcDescriptions Sae => LazySae.Value;
+    /// <summary>The generic codes, VW's P1xxx and the five-digit numbers of older units ("00283").</summary>
+    public static DtcDescriptions Vag => LazyVag.Value;
     public int Count => _map.Count;
+    public string Find(string key) => _map.TryGetValue(key, out var t) ? t : "";
 
     public string Describe(Dtc dtc)
     {

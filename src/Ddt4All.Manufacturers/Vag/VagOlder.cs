@@ -19,6 +19,16 @@ internal static class VagOlder
         [0x19] = ("Parking brake", "Chassis", "53"), [0x1F] = ("Gateway", "Body", "19"),
     };
 
+    /// <summary>
+    /// Block 001 of VW group ABS units usually holds the wheel speeds, in this order. Each field still reports its own unit, so other contents
+    /// are not taken for a speed.
+    /// </summary>
+    private static readonly Dictionary<int, (string[] Names, string Unit)> AbsBlocks = new()
+    {
+        [1] = (["Wheel speed front left", "Wheel speed front right", "Wheel speed rear left", "Wheel speed rear right"], "km/h"),
+    };
+    private static readonly Dictionary<int, (string[] Names, string Unit)> NoBlocks = new();
+
     public static IReadOnlyList<ModuleDefinition> All { get; } =
         [Kwp("01", "Engine electronics", 0x7E0), Kwp("02", "Transmission electronics", 0x7E1), .. Enumerable.Range(1, 0x7F).Select(a => Tp((byte)a))];
 
@@ -36,6 +46,6 @@ internal static class VagOlder
         {
             Name = $"TP {text} {name}", Protocol = EcuProtocol.VwTp20, FuncAddress = a, TxId = VwTp.SetupId, RxId = VwTp.SetupId + a,
             StartSession = new byte[] { 0x10, 0x89 }, ResponseTimeoutMs = 100,
-        }, known) { IsKwp = true, SameAs = known ? k.Same : null, HasGenericName = !known };
+        }, known) { IsKwp = true, SameAs = known ? k.Same : null, HasGenericName = !known, MeasuringBlocks = a == 0x03 ? AbsBlocks : NoBlocks };
     }
 }

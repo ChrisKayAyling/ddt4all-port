@@ -183,7 +183,12 @@ public sealed class ModuleDiagnostics
         {
             NegativeResponseException? refused = null;
             foreach (byte kind in new byte[] { 0x02, 0x00 })
-                try { return Kwp.ParseDtcs(await t.RequestPositiveAsync(new byte[] { 0x18, kind, 0xFF, 0x00 }, ct).ConfigureAwait(false)); }
+                try
+                {
+                    var dtcs = Kwp.ParseDtcs(await t.RequestPositiveAsync(new byte[] { 0x18, kind, 0xFF, 0x00 }, ct).ConfigureAwait(false));
+                    // 02 asks for VW's own numbers; 00 gives powertrain codes as P-codes.
+                    return kind == 0x00 && m.Category == "Powertrain" ? dtcs.Select(Kwp.FromPCode).ToArray() : dtcs;
+                }
                 catch (NegativeResponseException ex) { refused = ex; }
             if (session) throw refused!;
             session = true;
@@ -191,13 +196,21 @@ public sealed class ModuleDiagnostics
         }
     }, ct);
 
+    /// <summary>Clears all groups (14 FF 00); a unit that refuses is asked once more in the diagnostic session.</summary>
+    private Task ClearKwpDtcsAsync(ModuleDefinition m, CancellationToken ct) => _bus.RunAsync(Patient(m), async t =>
+    {
+        try { await t.ClearDtcsKwpAsync(ct: ct).ConfigureAwait(false); return true; }
+        catch (NegativeResponseException ex) { _log?.Invoke($"{m.DisplayName}: {ex.Message}; retrying in the diagnostic session"); }
+        await t.RequestAsync(new byte[] { 0x10, 0x89 }, ct).ConfigureAwait(false);
+        await t.ClearDtcsKwpAsync(ct: ct).ConfigureAwait(false);
+        return true;
+    }, ct);
+
     /// <summary>
     /// Clears the fault memory (14 FF FF FF). A module that refuses in the default session is asked again in the extended session
     /// and put back into the default one afterwards. Callers must have checked expert mode and asked the user.
     /// </summary>
-    public Task ClearDtcsAsync(ModuleDefinition m, CancellationToken ct = default) => !m.CanClear
-        ? throw new NotSupportedException($"Clearing is switched off for {m.DisplayName}: older VW units are read-only for now.")
-        : _bus.RunAsync(Patient(m), async t =>
+    public Task ClearDtcsAsync(ModuleDefinition m, CancellationToken ct = default) => m.IsKwp ? ClearKwpDtcsAsync(m, ct) : _bus.RunAsync(Patient(m), async t =>
     {
         try { await t.ClearDtcsUdsAsync(ct: ct).ConfigureAwait(false); return true; }
         catch (NegativeResponseException ex) when (ex.Code is 0x22 or 0x33 or 0x7E or 0x7F)

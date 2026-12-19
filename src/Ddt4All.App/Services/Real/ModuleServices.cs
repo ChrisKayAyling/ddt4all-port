@@ -105,7 +105,6 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         foreach (var href in hrefs)
         {
             var m = Module(profile, href);
-            if (!m.CanClear) { problems.Add($"{m.DisplayName}: " + Loc.T("clearing is switched off for older VW units")); continue; }
             try
             {
                 await diag.ClearDtcsAsync(m, ct).ConfigureAwait(false);

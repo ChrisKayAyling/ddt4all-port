@@ -1,3 +1,4 @@
+using Ddt4All.Comms.Diagnostics;
 using Ddt4All.Comms.Elm;
 using Ddt4All.Comms.Simulation;
 
@@ -13,6 +14,8 @@ internal sealed class Car : IAsyncDisposable
     public ModuleDiagnostics Diag => new(Profile, Elm);
     public ModuleDefinition this[string key] => Profile.FindModule(key)!;
     public FakeCanEcu Ecu(string key) => Bus.Ecus.OfType<FakeCanEcu>().First(e => e.ResponseId == this[key].Bus.RxId);
+
+    public Task<byte[]> AskAsync(ModuleDefinition m, byte[] request) => ModuleBus.For(Elm).RunAsync(m.Bus, async t => await t.RequestPositiveAsync(request));
 
     public static async Task<Car> ConnectAsync(ManufacturerId id, SimulatedBus? bus = null)
     {

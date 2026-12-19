@@ -174,7 +174,7 @@ public sealed partial class ElmTransport
 
             for (int pending = 0; ; pending++)
             {
-                var message = await ReceiveMessageAsync(ch, inbox, req[0], pending > 0 ? _opt.PendingTimeout : TimeSpan.FromMilliseconds(1500), ct).ConfigureAwait(false);
+                var message = await ReceiveMessageAsync(ch, inbox, req[0], pending > 0 || req[0] == 0x14 ? _opt.PendingTimeout : TimeSpan.FromMilliseconds(1500), ct).ConfigureAwait(false);
                 if (!IsoTp.IsPending(message, req[0])) return message;
                 if (pending >= _opt.MaxPendingResponses) throw new EcuTimeoutException("Too many 'response pending' messages.");
             }

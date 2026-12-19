@@ -30,18 +30,29 @@ public static class Kwp
         return list;
     }
 
+    /// <summary>The opposite of <see cref="ToPCode"/>, for answers that carry the P-code itself (18 00). Other codes are returned as they are.</summary>
+    public static Dtc FromPCode(Dtc d) =>
+        d.Length == 2 && d.Raw < 0x4000 && uint.TryParse(d.Raw.ToString("X4"), out var n) ? d with { Raw = 16384 + n / 1000 * 1024 + n % 1000 } : d;
+
+    /// <summary>What is wrong with the part: the fault symptom in the low half of the status byte, "" when there is none.</summary>
+    public static string Symptom(byte status) => (status & 0x0F) switch
+    {
+        1 => "above the upper limit", 2 => "below the lower limit", 3 => "mechanical fault", 4 => "no signal or communication",
+        5 => "basic setting or adaptation missing or wrong", 6 => "short circuit to plus", 7 => "short circuit to ground", 8 => "implausible signal",
+        9 => "open circuit or short circuit to ground", 10 => "open circuit or short circuit to plus", 11 => "open circuit",
+        12 => "electrical fault in the circuit", 13 => "check the fault memory of the other unit", 14 => "defective", _ => "",
+    };
+
     /// <summary>ISO 14230-3 status: bits 6-5 = 11 means present now and stored, bit 7 the warning lamp.</summary>
     public static bool IsPresent(byte status) => (status & 0x60) == 0x60;
     public static bool HasWarningLamp(byte status) => (status & 0x80) != 0;
 
     /// <summary>
-    /// The P-code of a powertrain unit: either directly in hex (0420) or in VW's decimal numbering, where 16384 is P0000, 17408 P1000
-    /// and so on. Null when the number is neither.
+    /// The P-code behind one of VW's five-digit numbers: 16384 is P0000, 17408 P1000 and so on. Null for all other numbers.
     /// </summary>
     public static Dtc? ToPCode(Dtc d)
     {
-        if (d.Length != 2) return null;
-        if (d.Raw < 0x4000) return d;
+        if (d.Length != 2 || d.Raw < 16384) return null;
         uint n = d.Raw - 16384;
         if (n >= 4096 || n % 1024 >= 1000) return null;
         uint code = n / 1024 * 1000 + n % 1024;

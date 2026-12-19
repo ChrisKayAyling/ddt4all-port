@@ -129,21 +129,15 @@ public sealed partial class DtcViewModel : PageViewModel
         finally { IsBusy = false; }
     }
 
-    private static bool CanClearModule(DtcItem i) => !Ddt4All.Manufacturers.ManufacturerRegistry.TryGetModule(i.ModuleHref, out _, out var m) || m.CanClear;
-
     /// <summary>Clears the modules whose faults are on screen, after naming them in the confirmation, and reads them again: some faults come straight back.</summary>
     private async Task ClearModulesAsync()
     {
         if (!_session.IsExpertMode) { _toasts.Warning(Loc.T("Expert mode required"), Loc.T("Clearing DTCs writes to the ECU.")); return; }
         var targets = Items.Where(i => i.ModuleHref is not null).DistinctBy(i => i.ModuleHref).ToArray();
-        var readOnly = targets.Where(t => !CanClearModule(t)).Select(t => t.Module).ToArray();
-        targets = targets.Where(CanClearModule).ToArray();
-        if (targets.Length == 0 && readOnly.Length > 0) { _toasts.Info(Loc.T("Nothing to clear"), Loc.T("Clearing is switched off for older VW units.")); return; }
         if (targets.Length == 0) { _toasts.Info(Loc.T("Nothing to clear"), Loc.T("Read the fault codes first.")); return; }
         var maker = _maker!.Current;
         var names = string.Join("\n", targets.Select(t => t.Module));
-        if (!await _dialogs.ConfirmAsync(Loc.T("Clear DTCs"), Loc.F("Erase all stored fault codes, including their freeze frames, from {0} module(s)?", targets.Length) + "\n\n" + names
-                + (readOnly.Length > 0 ? "\n\n" + Loc.T("Not cleared (switched off for older VW units):") + "\n" + string.Join("\n", readOnly) : ""),
+        if (!await _dialogs.ConfirmAsync(Loc.T("Clear DTCs"), Loc.F("Erase all stored fault codes, including their freeze frames, from {0} module(s)?", targets.Length) + "\n\n" + names,
                 Loc.T("Clear DTCs"), danger: true)) return;
         if (IsBusy || !ReferenceEquals(maker, _maker.Current)) return;
         IsBusy = true;
@@ -155,7 +149,7 @@ public sealed partial class DtcViewModel : PageViewModel
             var problems = await Task.Run(() => _modules!.ClearAsync(hrefs, cts.Token), cts.Token);
             await LoadModulesAsync(_readHref, cts.Token);
             if (problems.Count > 0) _toasts.Error(Loc.T("Clear DTCs"), string.Join("\n", problems));
-            else if (Items.Count(CanClearModule) is > 0 and var back) _toasts.Warning(Loc.T("DTCs cleared"), Loc.F("{0} fault code(s) came back at once.", back));
+            else if (Items.Count > 0) _toasts.Warning(Loc.T("DTCs cleared"), Loc.F("{0} fault code(s) came back at once.", Items.Count));
             else _toasts.Success(Loc.T("DTCs cleared"));
         }
         catch (OperationCanceledException) { StatusText = Loc.T("Cancelled."); }
