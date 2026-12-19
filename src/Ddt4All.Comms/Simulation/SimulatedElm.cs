@@ -22,6 +22,10 @@ public sealed class SimulatedElmOptions
     public TimeSpan Latency { get; set; }
     /// <summary>Picks the physical bus for the active protocol letter (e.g. 'B' -> MS-CAN bus). Null: the single bus given to the constructor.</summary>
     public Func<char, SimulatedBus>? BusSelector { get; set; }
+    /// <summary>Knows ATV0/ATV1. Off: answers "?", as old clones do.</summary>
+    public bool SupportsVariableLength { get; set; } = true;
+    /// <summary>Like a real ELM327: frames go out with 8 bytes unless variable length is on (ATV1, or a user protocol set up that way).</summary>
+    public bool PadsFrames { get; set; }
 }
 
 /// <summary>
@@ -47,6 +51,7 @@ public sealed class SimulatedElm : IAsyncDisposable
     private string _iia = "";
     private byte? _kInitAddress;
     private byte? _cea;
+    private bool _variableLength, _userVariableLength;
     private Task? _monitor;
     private CancellationTokenSource? _monitorCts;
     private string? _injectedError;
@@ -207,6 +212,9 @@ public sealed class SimulatedElm : IAsyncDisposable
             case "DP": return new List<string> { DescribeProtocol() };
             case "MA": return StartMonitor(ref prompt, sb);
             case "CEA": _cea = null; return Ok();
+            case "V0": case "V1":
+                if (!Options.SupportsVariableLength) return new List<string> { "?" };
+                _variableLength = c == "V1"; return Ok();
         }
         if (c.StartsWith("ST", StringComparison.Ordinal) && c.Length > 2 && byte.TryParse(c[2..], NumberStyles.HexNumber, null, out var st))
         { _stMs = st == 0 ? 0 : st * 4; return Ok(); }
@@ -218,7 +226,12 @@ public sealed class SimulatedElm : IAsyncDisposable
             return new List<string> { "?" };
         }
         if (c.StartsWith("SH", StringComparison.Ordinal)) { _sh = c[2..]; return IsHex(_sh) && _sh.Length is 3 or 6 or 8 ? Ok() : new List<string> { "?" }; }
-        if (c.StartsWith("PB", StringComparison.Ordinal)) return Ok();
+        if (c.StartsWith("PB", StringComparison.Ordinal))
+        {
+            if (c.Length == 6 && byte.TryParse(c.AsSpan(2, 2), NumberStyles.HexNumber, null, out var pb) && byte.TryParse(c.AsSpan(4, 2), NumberStyles.HexNumber, null, out var div) && div > 0)
+            { _userVariableLength = (pb & 0x40) != 0; _userSpeed = 500 / div; }
+            return Ok();
+        }
         if (c.StartsWith("CP", StringComparison.Ordinal)) { _cp = c[2..]; return Ok(); }
         if (c.StartsWith("CRA", StringComparison.Ordinal)) { _cra = c.Length > 3 ? c[3..] : null; return Ok(); }
         if (c.StartsWith("CF", StringComparison.Ordinal) || c.StartsWith("CM", StringComparison.Ordinal)) return Ok();
@@ -243,7 +256,7 @@ public sealed class SimulatedElm : IAsyncDisposable
     private void Reset(bool full)
     {
         _echo = true; _linefeed = true; _spaces = true; _headers = false; _dlc = false; _caf = true; _responses = true;
-        _protocol = 'A'; _stMs = 200; _cra = null; _kInitAddress = null; _cea = null; _sh = "7DF"; _cp = "18";
+        _protocol = 'A'; _stMs = 200; _cra = null; _kInitAddress = null; _cea = null; _sh = "7DF"; _cp = "18"; _variableLength = false;
     }
 
     private string DescribeProtocol() => _protocol switch
@@ -260,7 +273,8 @@ public sealed class SimulatedElm : IAsyncDisposable
     };
 
     private bool IsCan => _protocol is '6' or '7' or '8' or '9' or 'A' or '0' or 'B';
-    private int ProtocolSpeed => _protocol is '8' or '9' ? 250 : _protocol == 'B' ? 125 : 500;
+    private int ProtocolSpeed => _protocol is '8' or '9' ? 250 : _protocol == 'B' ? _userSpeed : 500;
+    private int _userSpeed = 125;
 
     // ---- speed switching ----
     private List<string> BaudSwitchElm(string divHex, ref bool prompt, StringBuilder sb)
@@ -312,7 +326,7 @@ public sealed class SimulatedElm : IAsyncDisposable
             });
             return new List<string>();
         }
-        if (c.Replace(" ", "") == "P53") { _protocol = 'B'; return Ok(); }
+        if (c.Replace(" ", "") == "P53") { _protocol = 'B'; _userSpeed = 125; return Ok(); }
         if (c == "MA") { var sb = new StringBuilder(); return StartMonitor(ref prompt, sb); }
         return new List<string> { "?" };
     }
@@ -412,6 +426,7 @@ public sealed class SimulatedElm : IAsyncDisposable
         if (_caf) return CanAutomatic(id, ext29, data);
 
         if (data.Length > 8) return new List<string> { "?" };
+        if (Options.PadsFrames && !_variableLength && !(_protocol == 'B' && _userVariableLength)) Array.Resize(ref data, 8);
         Bus.Transmit(new BusFrame(id, ext29, data));
         if (!_responses) return new List<string>();
         var lines = new List<string>();

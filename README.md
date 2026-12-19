@@ -27,7 +27,8 @@ More pictures of the flow: `docs/screenshots/50-*` to `60-*` (all taken with the
 
 Limits:
 
-- VW group: UDS on CAN with 11-bit identifiers only. Older cars (TP2.0 / KWP1281, roughly before 2008-2012), 29-bit addressing (MEB and other recent platforms), DoIP, coding, adaptations and anything behind SFD or security access are not supported. A few models use other CAN ids for some modules (the e-Up for 44 and AD, for example); those modules are not found.
+- VW group, cars from before UDS (roughly 2004-2012): control units that speak KWP2000 over TP2.0 or ISO-TP are found, identified and read for faults. This is new and has **not been tried on a real car**. Clearing is switched off for these units, and their fault numbers are shown without text outside the powertrain. The quick scan looks for them when the engine or ABS did not answer, "all modules" always does.
+- VW group: 11-bit identifiers only. K-line (KWP1281, KWP2000), 29-bit addressing (MEB and other recent platforms), DoIP, coding, adaptations and anything behind SFD or security access are not supported. A few models use other CAN ids for some modules (the e-Up for 44 and AD, for example); those modules are not found.
 - BMW: CAN on the OBD port only, no E series K-line and no ENET/DoIP. No live data.
 - Fault texts: generic SAE codes are described. Manufacturer specific VW codes and all BMW codes are shown as codes, because those text databases are not public. You can add your own texts in `dtc_descriptions_vag.json` / `dtc_descriptions_bmw.json` in the settings folder (Windows: `%APPDATA%\DDT4All.NET`, Linux: `~/.config/DDT4All.NET`):
 

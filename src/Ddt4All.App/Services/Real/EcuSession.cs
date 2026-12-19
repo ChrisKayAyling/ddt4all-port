@@ -114,7 +114,7 @@ public sealed class EcuSession : ObservableObject, IEcuSession
     {
         if (ManufacturerRegistry.TryGetModule(href, out _, out var m)) return m;
         if (_maker is not { UsesModules: true } || ecu.Protocol != CoreProtocol.Can) return null;
-        return _maker.Current.Modules.Concat(_maker.Current.FullScanModules).FirstOrDefault(x =>
+        return _maker.Current.Modules.Concat(_maker.Current.FullScanModules).Concat(_maker.Current.OlderModules).FirstOrDefault(x =>
             string.Equals(x.Bus.TxHex, ecu.SendId, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Bus.RxHex, ecu.RecvId, StringComparison.OrdinalIgnoreCase));
     }
 

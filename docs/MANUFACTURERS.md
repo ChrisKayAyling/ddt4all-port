@@ -15,6 +15,17 @@ Nothing below has been tried on a real car by this project.
 
 ## VW group
 
+### Units from before UDS
+
+`VagOlder` holds the addresses, `ElmTransport.VwTp.cs` the TP2.0 channel ([protocol description](https://jazdw.net/tp20)). After the UDS scan the quick scan continues with these when 01 or 03 is missing; a full scan always does.
+
+1. KWP2000 over ISO-TP on 7E0/7E8 and 7E1/7E9: any answer to `1A 9B`.
+2. TP2.0 on every logical address 01-7F: channel setup on CAN id 200. Only some logical addresses match the VCDS number ([PyVCDS](https://github.com/MartijnD92/PyVCDS) lists seven of them), so the others carry the name the unit reports.
+
+Identification is `1A 9B` (or `1A 91`), faults `18 02 FF 00` (or `18 00 FF 00`), session `10 89`. Nothing else is sent; `ModuleDefinition.CanClear` is false for all of them. The adapter must acknowledge each frame within about 100 ms, so we ask for one frame per acknowledgement, and fall back to 15 frames and 1 s for units that ignore that. To see every frame, set the log level to Trace.
+
+### UDS units
+
 500 kbit/s, 11-bit ids, ISO-TP, frames padded to 8 bytes with 55. Answers come on request + 6A, or request + 8 for the 7Ex units. "Common" modules are in the quick scan.
 
 CAN ids come from the ODIS-derived list [vag-uds-ids](https://github.com/ConnorHowell/vag-uds-ids), compared for part of the modules with [opendbc](https://github.com/commaai/opendbc), [VW_Flash](https://github.com/bri3d/VW_Flash) and the [OVMS](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3) e-Up module. C6 is from OVMS only. The list has names but no two-digit addresses; those follow the usual VCDS numbering and are less certain for the rarer modules.

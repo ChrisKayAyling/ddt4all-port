@@ -1,12 +1,9 @@
-The app has a new name: **CK Unified Diag** (formerly DDT4All.NET). Your settings and logs are kept.
+**New: older VW group cars** (roughly 2004-2012, such as the Passat B6 and B7). Their engine, ABS, airbag and other units often speak the older KWP2000 protocol, carried by VW TP2.0, and were missing from the scan.
 
-**New: VW group and BMW next to Renault.** Pick the manufacturer at the top of the sidebar; Renault stays the default.
+- The scan now also looks for these units: automatically when the engine or ABS does not answer, and always with "all modules". This adds about half a minute to a minute.
+- Part number, software version and the unit's own name are read, and so are its fault codes.
+- Scan results are now written to the log.
 
-- VW / Audi / Skoda / Seat: scan of 61 known modules, identification, VIN, fault codes with freeze frames, engine live data and graphs
-- BMW F / G series: scan, VIN, fault codes with history
-- "Read all modules" on the DTCs page; clearing needs expert mode and a confirmation
-- A simulator for each manufacturer
+**The support for older VW units is new and untested on a real car.** It has only been run against a simulator. Clearing faults is switched off for these units until reading has proved itself; for all other units it still needs expert mode and a confirmation.
 
-**The VW group and BMW support has only been tested with the simulators, not on a real car.** Read faults first, and do not clear anything until the readings look right. Limits are listed in the README.
-
-On macOS the app is now "CK Unified Diag.app"; delete the old DDT4All.app yourself.
+If a unit is still missing: set the log level to Trace in Settings, connect and scan again. The log can contain the VIN, so do not post it publicly.

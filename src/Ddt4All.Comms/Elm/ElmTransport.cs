@@ -272,8 +272,12 @@ public sealed partial class ElmTransport : IAddressableTransport
         if (_ecu is not null && _ecu.Equals(ecu)) return;
         _ecu = null;
         _sessionRequest = Array.Empty<byte>();
+        if (ecu.Protocol != EcuProtocol.VwTp20) await LeaveTpAsync(ct).ConfigureAwait(false);
         switch (ecu.Protocol)
         {
+            case EcuProtocol.VwTp20:
+                await OpenTpAsync(ecu, ct).ConfigureAwait(false);
+                break;
             case EcuProtocol.Can:
                 await ConfigureCanAsync(ecu, ct).ConfigureAwait(false);
                 break;
@@ -286,7 +290,7 @@ public sealed partial class ElmTransport : IAddressableTransport
                 throw new NotSupportedException($"{ecu.Protocol} is not reachable through an ELM adapter.");
         }
         _ecu = ecu;
-        if (!ecu.StartSession.IsEmpty)
+        if (!ecu.StartSession.IsEmpty && ecu.Protocol != EcuProtocol.VwTp20)     // TP2.0: part of opening the channel
         {
             var sess = ecu.StartSession.ToArray();
             var rsp = await RequestLockedAsync(sess, ct).ConfigureAwait(false);
@@ -299,6 +303,7 @@ public sealed partial class ElmTransport : IAddressableTransport
     public async ValueTask CloseProtocolAsync(CancellationToken ct = default)
     {
         using var _ = await _conn.AcquireAsync(ct).ConfigureAwait(false);
+        await LeaveTpAsync(ct).ConfigureAwait(false);
         await AtAsync("ATPC", ct).ConfigureAwait(false);
         _ecu = null; _canReady = false; _klineReady = false; _sessionRequest = Array.Empty<byte>();
     }
@@ -457,6 +462,8 @@ public sealed partial class ElmTransport : IAddressableTransport
             catch (CommsException) { /* the real request will report the problem */ }
         }
 
+        if (ecu.Protocol == EcuProtocol.VwTp20) return await VwTpRequestAsync(ecu, req, ct).ConfigureAwait(false);     // repeats by itself where that is safe
+
         int attempt = 0;
         while (true)
         {
@@ -491,6 +498,7 @@ public sealed partial class ElmTransport : IAddressableTransport
         EcuProtocol.Can when ecu.RxExtAddress is not null =>
             throw new NotSupportedException("Separate tester/ECU address bytes (BMW) need IsoTpMode.Manual."),
         EcuProtocol.Can => CanAutomaticAsync(ecu, req, ct),
+        EcuProtocol.VwTp20 => VwTpRequestAsync(ecu, req, ct),
         _ => KLineAsync(req, ct),
     };
 
@@ -791,6 +799,7 @@ public sealed partial class ElmTransport : IAddressableTransport
     internal void InvalidateAddressing()
     {
         _ecu = null; _canReady = false; _klineReady = false; _cea = false; _sessionRequest = Array.Empty<byte>();
+        _tp = null; _tpReady = false; _tpUserProtocol = false;
     }
 
     #region keep-alive

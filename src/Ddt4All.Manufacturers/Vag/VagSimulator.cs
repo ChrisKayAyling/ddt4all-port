@@ -31,6 +31,28 @@ public static class VagSimulator
         return bus;
     }
 
+    /// <summary>
+    /// An older car (Passat B6/B7 style): comfort units speak UDS, while engine, ABS and others are only reachable over TP2.0 and the gearbox
+    /// over KWP2000 on ISO-TP.
+    /// </summary>
+    public static SimulatedBus CreateOlderBus()
+    {
+        var bus = new SimulatedBus();
+        Add(bus, "08", "3AA 000 000 D", "0004", "Climatronic SIM", "EV_ClimaSIM");
+        Add(bus, "42", "3AA 000 000 J", "0009", "Door FS SIM", "EV_DoorDriverSIM");
+        bus.Add(new FakeCanEcu("gearbox", 0x7E1, 0x7E9, KwpScript("02E000000B  ", "1002", "GSG DSG SIM", "5800").Silent("3E")));
+        bus.Add(new FakeVwTpEcu("engine", 0x01, KwpScript("03L000000A  ", "1001", "R4 2,0L SIM", "5802" + "41A460" + "029920")));
+        bus.Add(new FakeVwTpEcu("ABS", 0x03, KwpScript("3C0000000C  ", "1003", "ESP SIM", "5801" + "0116E0")));
+        bus.Add(new FakeVwTpEcu("gateway", 0x1F, KwpScript("3C0000000H  ", "1004", "Gateway SIM", "5800")));
+        bus.Add(new FakeVwTpEcu("tow bar", 0x2A, KwpScript("1K0000000T  ", "1005", "Towbar SIM", "5800")));
+        return bus;
+    }
+
+    private static EcuScript KwpScript(string part, string software, string name, string dtcs) => new EcuScript { DefaultNegativeResponse = 0x11 }
+        .On("1089", "5089")
+        .On("1A9B", "5A9B" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(part + software)) + "00010203040506070809" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(name)))
+        .On("1802FF00", dtcs);
+
     private static SimulatedModule Add(SimulatedBus bus, string key, string part, string software, string system, string odx, params (uint, byte)[] dtcs)
     {
         var m = ManufacturerRegistry.Get(ManufacturerId.Vag).FindModule(key)!;

@@ -35,8 +35,9 @@ public sealed class ModuleDiagnostics
     /// Asks every module for tester present; any answer, also a refusal, means it is fitted. Core modules that stayed silent get a
     /// second, slower try (the airbag behind a gateway can need it).
     /// </summary>
+    /// <param name="older">Also look for units from before UDS. Null: when one of the maker's <see cref="ManufacturerProfile.ExpectedModules"/> stayed silent.</param>
     public async Task<IReadOnlyList<FoundModule>> ScanAsync(IReadOnlyList<ModuleDefinition> modules, IProgress<ScanProgress>? progress = null,
-        Action<FoundModule>? onFound = null, CancellationToken ct = default)
+        Action<FoundModule>? onFound = null, CancellationToken ct = default, bool? older = false)
     {
         var found = new List<FoundModule>();
         var silent = new List<ModuleDefinition>();
@@ -56,7 +57,9 @@ public sealed class ModuleDiagnostics
             }
             if (present)
             {
-                var f = new FoundModule(m, await ReadIdentAsync(m, summaryOnly: true, ct).ConfigureAwait(false));
+                var ident = await ReadIdentAsync(m, summaryOnly: true, ct).ConfigureAwait(false);
+                if (m.HasGenericName && ident.TryGetValue(0xF197, out var own)) m = m with { Name = own };
+                var f = new FoundModule(m, ident);
                 found.Add(f);
                 onFound?.Invoke(f);
             }
@@ -69,15 +72,43 @@ public sealed class ModuleDiagnostics
         total += silent.Count;
         foreach (var m in silent.ToArray()) await ProbeAsync(m, _profile.RetryTimeoutMs, false).ConfigureAwait(false);
 
+        bool Has(string? key) => key is not null && found.Any(f => f.Module.Key == key || f.Module.SameAs == key);
+        if (older ?? _profile.ExpectedModules.Any(k => !Has(k)))
+        {
+            total += _profile.OlderModules.Count;
+            foreach (var m in _profile.OlderModules)
+            {
+                if (Has(m.SameAs)) { done++; continue; }
+                await ProbeAsync(m, _profile.RetryTimeoutMs, false).ConfigureAwait(false);
+            }
+            if (_profile.OlderModules.Count > 0 && !Has("01") && _profile.FindModule("01") is { } engine) await LogObdAsync(engine, ct).ConfigureAwait(false);
+        }
+
         var order = modules.Select((m, i) => (m.Key, i)).ToDictionary(x => x.Key, x => x.i);
-        return found.OrderBy(f => order[f.Module.Key]).ToList();
+        return found.OrderBy(f => order.GetValueOrDefault(f.Module.Key, int.MaxValue)).ToList();
+    }
+
+    /// <summary>For the log only: does an engine that answers no diagnostic protocol we know at least speak standard OBD?</summary>
+    private async Task LogObdAsync(ModuleDefinition engine, CancellationToken ct)
+    {
+        string answer;
+        try { answer = Hex.ToString(await SendAsync(engine, [0x01, 0x00], ct, _profile.RetryTimeoutMs).ConfigureAwait(false), spaced: true); }
+        catch (CommsException ex) { answer = ex.Message; }
+        _log?.Invoke($"No engine unit found. Standard OBD request 01 00 on {engine.Bus.TxHex}: {answer}");
     }
 
     private async Task<bool> IsPresentAsync(ModuleDefinition m, int timeoutMs, CancellationToken ct)
     {
+        if (m.Bus.Protocol == EcuProtocol.VwTp20)
+        {
+            // Opening the channel is the question. A refusal or a broken-off handshake still means somebody is there.
+            try { return await _bus.RunAsync(m.Bus, _ => Task.FromResult(true), ct).ConfigureAwait(false); }
+            catch (EcuTimeoutException) { return false; }
+            catch (ProtocolException ex) { _log?.Invoke($"{m.DisplayName}: {ex.Message}"); return true; }
+        }
         try
         {
-            var r = await SendAsync(m, [0x3E, 0x00], ct, timeoutMs).ConfigureAwait(false);
+            var r = await SendAsync(m, m.IsKwp ? [0x1A, 0x9B] : [0x3E, 0x00], ct, timeoutMs).ConfigureAwait(false);
             return r.Length > 0;
         }
         catch (EcuTimeoutException) { return false; }
@@ -88,6 +119,7 @@ public sealed class ModuleDiagnostics
 
     public async Task<IReadOnlyDictionary<ushort, string>> ReadIdentAsync(ModuleDefinition m, bool summaryOnly = false, CancellationToken ct = default)
     {
+        if (m.IsKwp) return await ReadKwpIdentAsync(m, ct).ConfigureAwait(false);
         var result = new Dictionary<ushort, string>();
         foreach (var item in _profile.IdentItems)
         {
@@ -101,6 +133,18 @@ public sealed class ModuleDiagnostics
             catch (CommsException ex) { _log?.Invoke($"{m.DisplayName}: {item.Name}: {ex.Message}"); }
         }
         return result;
+    }
+
+    private async Task<IReadOnlyDictionary<ushort, string>> ReadKwpIdentAsync(ModuleDefinition m, CancellationToken ct)
+    {
+        foreach (byte id in new byte[] { 0x9B, 0x91 })
+            try
+            {
+                var r = await _bus.RunAsync(m.Bus, async t => await t.RequestPositiveAsync(new byte[] { 0x1A, id }, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+                if (Kwp.ParseIdent(r) is { Count: > 0 } ident) return ident;
+            }
+            catch (CommsException ex) { _log?.Invoke($"{m.DisplayName}: identification {id:X2}: {ex.Message}"); }
+        return new Dictionary<ushort, string>();
     }
 
     /// <summary>VIN from the first module that knows it, or null.</summary>
@@ -129,13 +173,31 @@ public sealed class ModuleDiagnostics
     // ------------------------------------------------------------------ fault memory
 
     public async Task<IReadOnlyList<Dtc>> ReadDtcsAsync(ModuleDefinition m, bool includeHistory = false, CancellationToken ct = default) =>
-        await _bus.RunAsync(Patient(m), async t => await t.ReadDtcsUdsAsync(includeHistory ? _profile.HistoryDtcMask : _profile.DtcMask, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        m.IsKwp ? await ReadKwpDtcsAsync(m, ct).ConfigureAwait(false) : await _bus.RunAsync(Patient(m), async t => await t.ReadDtcsUdsAsync(includeHistory ? _profile.HistoryDtcMask : _profile.DtcMask, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
+    /// <summary>Tries the usual request forms; a unit that refuses them all is asked once more in the diagnostic session.</summary>
+    private Task<IReadOnlyList<Dtc>> ReadKwpDtcsAsync(ModuleDefinition m, CancellationToken ct) => _bus.RunAsync(Patient(m), async t =>
+    {
+        bool session = m.Bus.Protocol == EcuProtocol.VwTp20;        // started with the channel
+        while (true)
+        {
+            NegativeResponseException? refused = null;
+            foreach (byte kind in new byte[] { 0x02, 0x00 })
+                try { return Kwp.ParseDtcs(await t.RequestPositiveAsync(new byte[] { 0x18, kind, 0xFF, 0x00 }, ct).ConfigureAwait(false)); }
+                catch (NegativeResponseException ex) { refused = ex; }
+            if (session) throw refused!;
+            session = true;
+            await t.RequestAsync(new byte[] { 0x10, 0x89 }, ct).ConfigureAwait(false);
+        }
+    }, ct);
 
     /// <summary>
     /// Clears the fault memory (14 FF FF FF). A module that refuses in the default session is asked again in the extended session
     /// and put back into the default one afterwards. Callers must have checked expert mode and asked the user.
     /// </summary>
-    public Task ClearDtcsAsync(ModuleDefinition m, CancellationToken ct = default) => _bus.RunAsync(Patient(m), async t =>
+    public Task ClearDtcsAsync(ModuleDefinition m, CancellationToken ct = default) => !m.CanClear
+        ? throw new NotSupportedException($"Clearing is switched off for {m.DisplayName}: older VW units are read-only for now.")
+        : _bus.RunAsync(Patient(m), async t =>
     {
         try { await t.ClearDtcsUdsAsync(ct: ct).ConfigureAwait(false); return true; }
         catch (NegativeResponseException ex) when (ex.Code is 0x22 or 0x33 or 0x7E or 0x7F)
@@ -155,6 +217,7 @@ public sealed class ModuleDiagnostics
     /// <summary>Snapshot (19 04) and extended data (19 06) stored with a fault. Values with a known layout are decoded, the rest is shown as hex.</summary>
     public async Task<FreezeFrame> ReadFreezeFrameAsync(ModuleDefinition m, Dtc dtc, CancellationToken ct = default)
     {
+        if (m.IsKwp) return new FreezeFrame([]);
         byte[] code = [(byte)(dtc.Raw >> 16), (byte)(dtc.Raw >> 8), (byte)dtc.Raw];
         var lines = new List<string>();
         if (await TryReadAsync(m, [0x19, 0x04, .. code, 0xFF], ct).ConfigureAwait(false) is { } snapshot) DecodeSnapshot(snapshot, lines);

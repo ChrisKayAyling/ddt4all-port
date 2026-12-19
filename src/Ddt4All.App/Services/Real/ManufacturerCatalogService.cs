@@ -54,6 +54,7 @@ public sealed class ManufacturerCatalogService : IEcuCatalogService, IDisposable
 
     /// <summary>"CAN 715 -> 77F", with the address byte for BMW.</summary>
     internal static string CanIds(ModuleDefinition m) =>
+        m.Bus.Protocol == Ddt4All.Comms.EcuProtocol.VwTp20 ? $"TP2.0 {m.Bus.FuncAddress:X2}" :
         m.Bus.ExtAddress is { } ext ? $"CAN {m.Bus.TxHex} [{ext:X2}] -> {m.Bus.RxHex}" : $"CAN {m.Bus.TxHex} -> {m.Bus.RxHex}";
 
     public void Dispose() => (_inner as IDisposable)?.Dispose();

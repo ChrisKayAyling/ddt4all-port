@@ -16,6 +16,7 @@ public static class ModuleEcuFactory
             EcuName = m.Name, Protocol = EcuProtocol.Can, Endianness = ByteOrder.Big, FuncAddr = m.Address, FuncName = m.Category,
             SendId = m.Bus.TxHex, RecvId = m.Bus.RxHex, BaudRate = 500000,
         };
+        if (m.IsKwp) { AddKwp(ecu); return ecu; }
         foreach (var i in profile.IdentItems)
             Add(ecu, i.Did, i.Name, new EcuData
             {
@@ -36,6 +37,25 @@ public static class ModuleEcuFactory
         return ecu;
     }
 
+    private const string KwpIdent = "Identification (1A9B)";
+    private static readonly (string Name, int FirstByte, int Length)[] KwpItems =
+        [("Spare part number", 3, Kwp.PartLength), ("Software version", 3 + Kwp.PartLength, Kwp.SoftwareLength), ("System name", 3 + Kwp.NameOffset, 32)];
+
+    private static void AddKwp(EcuFile ecu)
+    {
+        var ident = new EcuRequest { Name = KwpIdent, SentBytes = "1A9B", MinBytes = 3 };
+        foreach (var (name, first, length) in KwpItems)
+        {
+            bool last = name == KwpItems[^1].Name;
+            ecu.Data.Add(new EcuData { Name = name, BytesCount = length, BitsCount = length * 8, BytesAscii = true, Byte = true, VariableLength = last });
+            ident.ReceiveItems.Add(new DataItem(name, first));
+        }
+        ecu.Requests.Add(ident);
+        for (int block = 1; block <= 20; block++)
+            ecu.Requests.Add(new EcuRequest { Name = $"Measuring block {block:000}", SentBytes = $"21{block:X2}", ManualSend = true, MinBytes = 2 });
+        ecu.ResolveReferences();
+    }
+
     private static void Add(EcuFile ecu, ushort did, string name, EcuData data)
     {
         ecu.Data.Add(data);
@@ -49,19 +69,24 @@ public static class ModuleEcuFactory
     public static EcuLayout CreateLayout(ManufacturerProfile profile, ModuleDefinition m)
     {
         var layout = new EcuLayout();
-        AddScreen(layout, "Identification", "Identification", profile.IdentItems.Select(i => (i.Did, i.Name)));
-        if (m.LiveValues.Count > 0) AddScreen(layout, "Live data", "Live data", m.LiveValues.Select(v => (v.Did, v.Name)));
+        if (m.IsKwp)
+        {
+            AddScreen(layout, "Identification", "Identification", KwpItems.Select(i => (KwpIdent, i.Name)));
+            return layout;
+        }
+        AddScreen(layout, "Identification", "Identification", profile.IdentItems.Select(i => (RequestName(i.Did, i.Name), i.Name)));
+        if (m.LiveValues.Count > 0) AddScreen(layout, "Live data", "Live data", m.LiveValues.Select(v => (RequestName(v.Did, v.Name), v.Name)));
         return layout;
     }
 
-    private static void AddScreen(EcuLayout layout, string category, string name, IEnumerable<(ushort Did, string Name)> items)
+    private static void AddScreen(EcuLayout layout, string category, string name, IEnumerable<(string Request, string Name)> items)
     {
         const int rowHeight = 30;
         var screen = new Screen { Name = name, Width = 640 };
         int y = 10;
-        foreach (var (did, item) in items)
+        foreach (var (request, item) in items)
         {
-            screen.Displays.Add(new ScreenDisplay { DataName = item, RequestName = RequestName(did, item), Width = 300, Bounds = new LayoutRect(10, y, 600, 24) });
+            screen.Displays.Add(new ScreenDisplay { DataName = item, RequestName = request, Width = 300, Bounds = new LayoutRect(10, y, 600, 24) });
             y += rowHeight;
         }
         screen.Height = y + 10;

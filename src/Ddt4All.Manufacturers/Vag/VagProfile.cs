@@ -10,7 +10,7 @@ namespace Ddt4All.Manufacturers.Vag;
 /// VW_Flash (bri3d) and the OVMS e-Up module; C6 comes from OVMS only. That list names the units but has no two-digit addresses: those follow
 /// the usual VCDS/ODIS numbering. Body and chassis units answer on request + 0x6A, the 7Ex powertrain units on request + 8.</para>
 /// <para>Frames are padded to 8 bytes with 55, as VW_Flash does.</para>
-/// <para>Not covered: cars that speak KWP over TP2.0 or K-line (roughly before 2008-2012), and 29-bit addressing (MEB and newer).</para>
+/// <para>Units from before UDS (KWP2000 over TP2.0 or ISO-TP): see <see cref="VagOlder"/>. Not covered: K-line, and 29-bit addressing (MEB and newer).</para>
 /// </summary>
 public sealed class VagProfile : ManufacturerProfile
 {
@@ -92,6 +92,9 @@ public sealed class VagProfile : ManufacturerProfile
     }
 
     public override IReadOnlyList<ModuleDefinition> Modules => Table;
+    public override IReadOnlyList<ModuleDefinition> OlderModules => VagOlder.All;
+    public override IReadOnlyList<string> ExpectedModules { get; } = ["01", "03"];
+    public override ModuleDefinition? FindModule(string key) => base.FindModule(key) ?? VagOlder.Find(key);
     public override IReadOnlyList<string> VinModules { get; } = ["01", "19", "17", "09"];
 
     /// <summary>DID names as in VW_Flash (bri3d) and ISO 14229-1.</summary>
@@ -112,6 +115,19 @@ public sealed class VagProfile : ManufacturerProfile
         new(0x0600, "Coding", IdentFormat.Hex),
         new(0xF186, "Active diagnostic session", IdentFormat.Hex),
     ];
+
+    /// <summary>
+    /// Older units use VW's own five-digit numbers. Only for the powertrain do those translate to P-codes; elsewhere 01056 is not P0420.
+    /// </summary>
+    public override string FormatDtc(ModuleDefinition m, Dtc dtc)
+    {
+        if (!m.IsKwp) return FormatDtc(dtc);
+        var number = $"{dtc.Raw:00000}";
+        return m.Category == "Powertrain" && Kwp.ToPCode(dtc) is { } p ? $"{p.Text} ({number})" : $"{number} ({dtc.Raw:X4})";
+    }
+
+    public override string DescribeDtc(ModuleDefinition m, Dtc dtc) =>
+        !m.IsKwp ? DescribeDtc(dtc) : m.Category == "Powertrain" && Kwp.ToPCode(dtc) is { } p ? DescribeDtc(p) : "";
 
     protected override DtcDescriptions LoadDescriptions() => DtcDescriptions.Sae;
 

@@ -20,6 +20,14 @@ public sealed record ModuleDefinition(ManufacturerId Manufacturer, string Key, s
     public string Href => ManufacturerRegistry.Prefix(Manufacturer) + Key;
     public string DisplayName => $"{Address} {Name}";
     public IReadOnlyList<LiveValue> LiveValues { get; init; } = [];
+    /// <summary>Speaks KWP2000 instead of UDS.</summary>
+    public bool IsKwp { get; init; }
+    /// <summary>Clearing is off for KWP2000 units until reading them has proved itself on real cars.</summary>
+    public bool CanClear => !IsKwp;
+    /// <summary>Key of the UDS table entry for the same unit; a scan does not look for it again when that one answered.</summary>
+    public string? SameAs { get; init; }
+    /// <summary>Nothing is known about this address: a scan uses the name the unit reports.</summary>
+    public bool HasGenericName { get; init; }
 }
 
 public enum IdentFormat { Ascii, Hex }
@@ -52,6 +60,10 @@ public abstract class ManufacturerProfile
     public virtual IReadOnlyList<ModuleDefinition> Modules => [];
     /// <summary>Every module worth probing in a full scan (default: all known ones).</summary>
     public virtual IReadOnlyList<ModuleDefinition> FullScanModules => Modules;
+    /// <summary>Addresses of units from before UDS, tried after the normal scan.</summary>
+    public virtual IReadOnlyList<ModuleDefinition> OlderModules => [];
+    /// <summary>A quick scan also tries <see cref="OlderModules"/> when one of these is missing. A full scan always does.</summary>
+    public virtual IReadOnlyList<string> ExpectedModules => [];
     public virtual IReadOnlyList<IdentItem> IdentItems => [];
     /// <summary>Keys of the modules asked for the VIN, best first.</summary>
     public virtual IReadOnlyList<string> VinModules => [];
@@ -72,6 +84,9 @@ public abstract class ManufacturerProfile
 
     /// <summary>The fault code the way this maker's tools print it.</summary>
     public virtual string FormatDtc(Dtc dtc) => dtc.Text;
+    /// <summary>As <see cref="FormatDtc(Dtc)"/>, for makers whose code numbering depends on the unit.</summary>
+    public virtual string FormatDtc(ModuleDefinition m, Dtc dtc) => FormatDtc(dtc);
+    public virtual string DescribeDtc(ModuleDefinition m, Dtc dtc) => DescribeDtc(dtc);
     /// <summary>File the user can add own descriptions to (6 hex digits or P-code -> text); set by the app.</summary>
     public string? UserDescriptionsPath { get => _userDescriptionsPath; set { _userDescriptionsPath = value; _descriptions = null; } }
     protected virtual DtcDescriptions LoadDescriptions() => DtcDescriptions.Empty;

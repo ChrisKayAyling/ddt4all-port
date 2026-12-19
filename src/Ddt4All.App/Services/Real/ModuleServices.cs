@@ -42,7 +42,7 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         if (_connection.State != ConnectionState.Connected) throw new InvalidOperationException(Loc.T("Not connected"));
         if (_connection.AddressableTransport is not { } t) throw new InvalidOperationException(Loc.T("Not connected"));
         if (t is Ddt4All.Comms.DoIp.DoIpClient) throw new NotSupportedException(Loc.F("{0} needs an ELM327-type CAN adapter, not DoIP.", profile.Name));
-        return (profile, t, new ModuleDiagnostics(profile, t, s => _log?.LogDebug("{Message}", s)));
+        return (profile, t, new ModuleDiagnostics(profile, t, s => _log?.LogInformation("{Message}", s)));
     }
 
     public async Task<IReadOnlyList<FoundModule>> ScanAsync(bool allModules, IProgress<ScanProgress>? progress, Action<FoundModule>? onFound, CancellationToken ct)
@@ -50,7 +50,9 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         var (profile, transport, diag) = Open();
         var modules = allModules ? profile.FullScanModules : profile.Modules.Where(m => m.IsCore).ToArray();
         _log?.LogInformation("Scanning {Count} {Maker} modules", modules.Count, profile.Name);
-        var found = await diag.ScanAsync(modules, progress, onFound, ct).ConfigureAwait(false);
+        var found = await diag.ScanAsync(modules, progress, onFound, ct, older: allModules ? true : null).ConfigureAwait(false);
+        foreach (var f in found) _log?.LogInformation("Found {Module} ({Address}): {Ident}", f.Module.DisplayName, ManufacturerCatalogService.CanIds(f.Module), string.Join(", ", f.Ident.Values));
+        _log?.LogInformation("Scan finished: {Count} modules", found.Count);
         _fitted = (transport, profile, found.Select(f => f.Module).ToArray());
         return found;
     }
@@ -103,6 +105,7 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         foreach (var href in hrefs)
         {
             var m = Module(profile, href);
+            if (!m.CanClear) { problems.Add($"{m.DisplayName}: " + Loc.T("clearing is switched off for older VW units")); continue; }
             try
             {
                 await diag.ClearDtcsAsync(m, ct).ConfigureAwait(false);
@@ -124,8 +127,11 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         ManufacturerRegistry.TryGetModule(href, out var p, out var m) && ReferenceEquals(p, profile) ? m
             : throw new InvalidOperationException(Loc.F("Unknown module '{0}'.", href));
 
+    private static string KwpStatusText(byte s) =>
+        Loc.T("Stored") + ", " + (Kwp.IsPresent(s) ? Loc.T("present") : Loc.T("not present")) + (Kwp.HasWarningLamp(s) ? ", " + Loc.T("warning lamp") : "");
+
     private static DtcItem ToItem(ManufacturerProfile p, ModuleDefinition m, Dtc d) =>
-        new(p.FormatDtc(d), p.DescribeDtc(d), DiagnosticsService.StatusText(d.Status), (d.Status & 0x01) != 0)
+        new(p.FormatDtc(m, d), p.DescribeDtc(m, d), m.IsKwp ? KwpStatusText(d.Status) : DiagnosticsService.StatusText(d.Status), m.IsKwp ? Kwp.IsPresent(d.Status) : (d.Status & 0x01) != 0)
         { Module = m.DisplayName, ModuleHref = m.Href, Raw = d };
 }
 
@@ -165,7 +171,7 @@ public sealed class ManufacturerScanService(IScanService inner, IManufacturerSer
     {
         var ident = string.Join(" · ", profile.IdentItems.Where(i => i.InSummary && f.Ident.ContainsKey(i.Did)).Select(i => f.Ident[i.Did]));
         var ids = ManufacturerCatalogService.CanIds(f.Module);
-        return new FoundEcu(f.Module.Address, f.Module.Category, "CAN", "", "", "", "", FoundEcuMatch.Exact, f.Module.Href, f.Module.Name, null, f.Module.Bus)
+        return new FoundEcu(f.Module.Address, f.Module.Category, f.Module.Bus.Protocol == EcuProtocol.VwTp20 ? "TP2.0" : f.Module.IsKwp ? "KWP2000" : "CAN", "", "", "", "", FoundEcuMatch.Exact, f.Module.Href, f.Module.Name, null, f.Module.Bus)
         { IdentText = ident.Length > 0 ? $"{ident} · {ids}" : ids };
     }
 }

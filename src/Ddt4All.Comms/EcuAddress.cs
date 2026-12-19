@@ -13,6 +13,8 @@ public enum EcuProtocol
     Kwp2000Slow,
     /// <summary>ISO 9141-2 / ISO8 5-baud initialisation.</summary>
     Iso8,
+    /// <summary>VW group transport protocol 2.0: KWP2000 over CAN with a negotiated channel. <see cref="EcuAddress.FuncAddress"/> is the module's logical address.</summary>
+    VwTp20,
     /// <summary>Diagnostics over IP (ISO 13400).</summary>
     DoIp,
 }

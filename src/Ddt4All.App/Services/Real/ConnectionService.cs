@@ -84,10 +84,13 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
         finally { _lifecycle.Release(); }
     }
 
+    /// <summary>Tests: simulate another car than the maker's usual one.</summary>
+    internal Func<Ddt4All.Comms.Simulation.SimulatedBus>? SimulatedBusOverride { get; set; }
+
     private async Task ConnectSimulationAsync(CancellationToken ct)
     {
         SimulatedVehicle sim;
-        if (_maker?.Current.CreateSimulatedBus() is { } bus) sim = SimulatedVehicle.Create(bus);
+        if ((SimulatedBusOverride?.Invoke() ?? _maker?.Current.CreateSimulatedBus()) is { } bus) sim = SimulatedVehicle.Create(bus);
         else
         {
             try { await _catalog.LoadAsync(ct).ConfigureAwait(false); } catch (Exception ex) when (ex is not OperationCanceledException) { _log?.LogDebug(ex, "Simulator without ECU database"); }
