@@ -110,8 +110,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, INavigationServ
         if (_manufacturer.UsesModules && CurrentPage?.Id == PageId.Plugins) NavigateTo(PageId.Dashboard);
     }
 
-    public string AppTitle => "DDT4All";
-    public string WindowTitle => CurrentPage is null ? "DDT4All" : $"{CurrentPage.Title} - DDT4All";
+    public string AppTitle => "CK Unified Diag";
+    public string VersionText => "v" + AboutViewModel.AppVersion;
+    public string WindowTitle => CurrentPage is null ? AppTitle : $"{CurrentPage.Title} - {AppTitle}";
 
     public bool IsConnected => Connection.State == ConnectionState.Connected;
     public bool IsConnecting => Connection.State == ConnectionState.Connecting;

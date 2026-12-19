@@ -4,6 +4,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>Ddt4All.App</RootNamespace>
+    <AssemblyTitle>CK Unified Diag</AssemblyTitle>
+    <Product>CK Unified Diag</Product>
     <TieredCompilation>true</TieredCompilation>
     <TieredPGO>false</TieredPGO>
     <AutoreleasePoolSupport>true</AutoreleasePoolSupport>

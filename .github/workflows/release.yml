@@ -112,6 +112,7 @@ jobs:
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: pkg-*
@@ -121,6 +122,8 @@ jobs:
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
+          name: CK Unified Diag ${{ github.ref_name }}
+          body_path: docs/RELEASE_NOTES.md
           files: dist/*
           generate_release_notes: true
           draft: false

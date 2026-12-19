@@ -12,8 +12,9 @@ public sealed class AboutViewModel : PageViewModel
     public override PageId Id => PageId.About;
     public override string Title => Loc.T("About");
 
-    public string AppName => "DDT4All";
-    public string Version => typeof(AboutViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "1.0.0";
+    public string AppName => "CK Unified Diag";
+    public string Version => AppVersion;
+    public static string AppVersion { get; } = typeof(AboutViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "1.0.0";
     public string Tagline => Loc.T("Cross-platform diagnostic application for CAN bus vehicle networks.");
     public string PortNote => "Native .NET port of DDT4ALL 3.1.3 \"Celestial Nemean\" by Cedric Paille.";
     public string Runtime => $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.RuntimeIdentifier}";

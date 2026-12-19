@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>DDT4All</string>
-  <key>CFBundleDisplayName</key><string>DDT4All</string>
+  <key>CFBundleName</key><string>CK Unified Diag</string>
+  <key>CFBundleDisplayName</key><string>CK Unified Diag</string>
   <key>CFBundleIdentifier</key><string>io.github.ddt4all.net</string>
   <key>CFBundleVersion</key><string>@VERSION@</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>
@@ -15,8 +15,8 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-  <key>NSHumanReadableCopyright</key><string>DDT4All.NET contributors</string>
-  <key>NSBluetoothAlwaysUsageDescription</key><string>DDT4All talks to Bluetooth OBD adapters.</string>
-  <key>NSLocalNetworkUsageDescription</key><string>DDT4All talks to Wi-Fi OBD adapters on the local network.</string>
+  <key>NSHumanReadableCopyright</key><string>CK Unified Diag and DDT4All contributors</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>CK Unified Diag talks to Bluetooth OBD adapters.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>CK Unified Diag talks to Wi-Fi OBD adapters on the local network.</string>
 </dict>
 </plist>

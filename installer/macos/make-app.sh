@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make-app.sh <osx-rid> <version> -> artifacts/DDT4All-<ver>-<rid>.app.zip (+ stage/<rid>/DDT4All.app)
+# make-app.sh <osx-rid> <version> -> artifacts/CK-Unified-Diag-<ver>-<rid>.app.zip (+ stage/<rid>/CK Unified Diag.app)
 # Optional signing (macOS only), driven by env vars:
 #   CODESIGN_IDENTITY="Developer ID Application: Name (TEAMID)"   -> codesign --options runtime
 #   (the .dmg script additionally notarizes if NOTARY_PROFILE is set)
@@ -7,7 +7,7 @@ set -euo pipefail
 trap 'echo "::error::make-app.sh failed at line $LINENO"' ERR
 RID="$1"; VER="$2"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; INST="$(cd "$HERE/.." && pwd)"; ROOT="$(cd "$INST/.." && pwd)"
-ART="$ROOT/artifacts"; APP="$ART/stage/app-$RID/DDT4All.app"
+ART="$ROOT/artifacts"; APP="$ART/stage/app-$RID/CK Unified Diag.app"
 rm -rf "$ART/stage/app-$RID"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp -a "$ART/publish/$RID/." "$APP/Contents/MacOS/"
 find "$APP/Contents/MacOS" \( -name '*.pdb' -o -name '*.xml' \) -type f -delete
@@ -48,12 +48,12 @@ elif [ "$(uname -s)" = Darwin ]; then
   [ "$sign_ok" = 1 ] && echo "-- ad-hoc signature verified" || echo "::warning::ad-hoc signing incomplete; app may need: xattr -dr com.apple.quarantine"
 fi
 
-OUT="$ART/DDT4All-$VER-$RID.app.zip"; rm -f "$OUT"
+OUT="$ART/CK-Unified-Diag-$VER-$RID.app.zip"; rm -f "$OUT"
 if command -v ditto >/dev/null; then ditto -c -k --keepParent "$APP" "$OUT"
 else (cd "$(dirname "$APP")" && python3 - "$OUT" <<'PY'
 import sys, os, zipfile
 with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for d, _, fs in os.walk("DDT4All.app"):
+    for d, _, fs in os.walk("CK Unified Diag.app"):
         for f in fs:
             p = os.path.join(d, f); zi = zipfile.ZipInfo.from_file(p, p)
             zi.compress_type = zipfile.ZIP_DEFLATED

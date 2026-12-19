@@ -118,7 +118,7 @@
                 <Rectangle DockPanel.Dock="Left" Width="1" Height="14" Fill="{DynamicResource BorderSubtleBrush}" Margin="4 0" />
                 <TextBlock DockPanel.Dock="Left" Classes="caption" Text="{Binding EcuText}" VerticalAlignment="Center" Margin="8 0" />
 
-                <TextBlock DockPanel.Dock="Right" Classes="caption" Text="v1.0.0" VerticalAlignment="Center" Margin="8 0 4 0" />
+                <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding VersionText}" VerticalAlignment="Center" Margin="8 0 4 0" />
                 <Button DockPanel.Dock="Right" Classes="expertbtn" Classes.expert="{Binding Session.IsExpertMode}" Command="{Binding ToggleExpertModeCommand}"
                         ToolTip.Tip="{loc:Tr 'Expert mode (enable writing)'}" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="5">

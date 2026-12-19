@@ -148,7 +148,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     [RelayCommand]
     private async Task ResetAsync()
     {
-        if (!await _dialogs.ConfirmAsync(Loc.T("Reset DDT4ALL Settings"), Loc.T("All settings return to their defaults."), Loc.T("Reset"), danger: true)) return;
+        if (!await _dialogs.ConfirmAsync(Loc.T("Reset CK Unified Diag Settings"), Loc.T("All settings return to their defaults."), Loc.T("Reset"), danger: true)) return;
         _settings.Update(s =>
         {
             var d = new AppSettings();

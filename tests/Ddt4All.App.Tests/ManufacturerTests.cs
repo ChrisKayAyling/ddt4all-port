@@ -240,6 +240,17 @@ public class ManufacturerTests
         Assert.Equal("WBSJF0C50LCD12345", await app.Get<IModuleDiagnosticsService>().ReadVinAsync());
     }
 
+    [AvaloniaFact]
+    public void The_app_is_called_CK_Unified_Diag()
+    {
+        using var app = new RealApp();
+        Assert.Equal("CK Unified Diag", app.Main.AppTitle);
+        Assert.EndsWith(" - CK Unified Diag", app.Window.Title);
+        var about = app.Page<AboutViewModel>(PageId.About);
+        Assert.Equal("CK Unified Diag", about.AppName);
+        Assert.Equal("v" + about.Version, app.Main.VersionText);
+    }
+
     /// <summary>The way through the app with a VW group car and a BMW, as pictures for docs/screenshots.</summary>
     [AvaloniaFact]
     public async Task Screenshots()

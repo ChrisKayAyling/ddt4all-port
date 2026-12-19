@@ -1,5 +1,5 @@
 <#
-.SYNOPSIS  DDT4All.NET packaging driver for Windows (PowerShell 5.1+ / pwsh 7).
+.SYNOPSIS  CK Unified Diag packaging driver for Windows (PowerShell 5.1+ / pwsh 7).
 .EXAMPLE   .\installer\build.ps1                       # win-x64: publish + portable zip + Setup.exe (if iscc found)
 .EXAMPLE   .\installer\build.ps1 -Rid win-x64,win-arm64 -Version 1.2.0
 .EXAMPLE   .\installer\build.ps1 -PublishOnly -Rid linux-x64   # cross-publish any RID
@@ -24,7 +24,7 @@ if (-not $Version) {
 }
 $Version = $Version.TrimStart('v')
 New-Item -ItemType Directory -Force -Path $Art | Out-Null
-Write-Host "== DDT4All.NET $Version  rids: $($Rid -join ', ')"
+Write-Host "== CK Unified Diag $Version  rids: $($Rid -join ', ')"
 
 foreach ($r in $Rid) {
   $out = Join-Path $Art "publish\$r"
@@ -43,13 +43,13 @@ foreach ($r in $Rid) {
   if ($PublishOnly) { continue }
 
   if ($r -like 'win-*') {
-    $stageRoot = Join-Path $Art "stage\ddt4all-$Version-$r-portable"
-    $stage = Join-Path $stageRoot 'DDT4All'
+    $stageRoot = Join-Path $Art "stage\ck-unified-diag-$Version-$r-portable"
+    $stage = Join-Path $stageRoot 'CK Unified Diag'
     if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
     Copy-Item -Recurse -Force "$out\*" $stage
     Copy-Item (Join-Path $Here 'assets\ddt4all.ico') $stage
-    $zip = Join-Path $Art "ddt4all-$Version-$r-portable.zip"
+    $zip = Join-Path $Art "ck-unified-diag-$Version-$r-portable.zip"
     if (Test-Path $zip) { Remove-Item $zip }
     Compress-Archive -Path $stage -DestinationPath $zip -CompressionLevel Optimal
     Write-Host "-- wrote $zip"

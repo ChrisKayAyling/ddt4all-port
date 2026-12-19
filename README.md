@@ -1,4 +1,6 @@
-# DDT4All.NET
+# CK Unified Diag
+
+Formerly DDT4All.NET. Code, executable, `ddt4all` command and settings folder keep their old names, so existing settings and updates keep working.
 
 Cross-platform (Windows, Linux, macOS) C# / .NET 9 / Avalonia port of [ddt4all](https://github.com/cedricp/ddt4all), built for speed.
 Talks to ELM327-family / OBDLink / VLinker / VGate adapters (serial, Bluetooth, WiFi), DoIP and USB CAN.

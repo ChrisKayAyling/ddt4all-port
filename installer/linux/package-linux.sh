@@ -14,7 +14,7 @@ case "$RID" in
 esac
 
 # ---- tar.gz -----------------------------------------------------------
-T="$ART/stage/tar-$RID/ddt4all-$VER-$RID"
+T="$ART/stage/tar-$RID/ck-unified-diag-$VER-$RID"
 rm -rf "$ART/stage/tar-$RID"; mkdir -p "$T"
 cp -a "$PUB/." "$T/"
 cp "$INST/assets/ddt4all-256.png" "$T/ddt4all.png"
@@ -25,8 +25,8 @@ D="$(dirname "$(readlink -f "$0")")"
 exec "$D/Ddt4All.App" "$@"
 L
 chmod 755 "$T/ddt4all" "$T/$EXE"
-tar -C "$ART/stage/tar-$RID" -czf "$ART/ddt4all-$VER-$RID.tar.gz" "ddt4all-$VER-$RID"
-echo "-- wrote ddt4all-$VER-$RID.tar.gz"
+tar -C "$ART/stage/tar-$RID" -czf "$ART/ck-unified-diag-$VER-$RID.tar.gz" "ck-unified-diag-$VER-$RID"
+echo "-- wrote ck-unified-diag-$VER-$RID.tar.gz"
 
 # ---- .deb -------------------------------------------------------------
 if command -v dpkg-deb >/dev/null; then
@@ -47,10 +47,10 @@ if command -v dpkg-deb >/dev/null; then
   rm -f "$P/usr/share/pixmaps/ddt4all.svg"; rmdir "$P/usr/share/pixmaps"
   cat > "$P/usr/share/doc/ddt4all/copyright" <<C
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: DDT4All.NET
+Upstream-Name: CK Unified Diag
 
 Files: *
-Copyright: DDT4All.NET contributors
+Copyright: CK Unified Diag and DDT4All contributors
 License: GPL-3+
  See /usr/share/common-licenses/GPL-3 (port of the GPL-licensed ddt4all project).
 C
@@ -64,9 +64,9 @@ Architecture: $DEBARCH
 Installed-Size: $SIZE
 Depends: libc6, libfontconfig1, libx11-6, libice6, libsm6, libicu72 | libicu74 | libicu76 | libicu70 | libicu67 | libicu66 | libicu-dev
 Recommends: xdg-utils
-Maintainer: DDT4All.NET contributors <noreply@example.invalid>
+Maintainer: CK Unified Diag contributors <noreply@example.invalid>
 Homepage: https://github.com/cedricp/ddt4all
-Description: Diagnostic tool for vehicle ECUs (DDT4All.NET)
+Description: Diagnostic tool for vehicle ECUs (CK Unified Diag)
  Cross-platform .NET / Avalonia port of DDT4All: browse ECU definitions,
  read and write parameters, run diagnostic sessions through ELM327-family
  and serial adapters. Self-contained; no .NET runtime needed.
@@ -74,8 +74,8 @@ C
   cp "$HERE/deb/postinst" "$HERE/deb/postrm" "$P/DEBIAN/"
   chmod 755 "$P/DEBIAN/postinst" "$P/DEBIAN/postrm"
   find "$P" -type d -exec chmod 755 {} +
-  fakeroot dpkg-deb --build -Zxz "$P" "$ART/ddt4all_${VER}_${DEBARCH}.deb" >/dev/null
-  echo "-- wrote ddt4all_${VER}_${DEBARCH}.deb"
+  fakeroot dpkg-deb --build -Zxz "$P" "$ART/ck-unified-diag_${VER}_${DEBARCH}.deb" >/dev/null
+  echo "-- wrote ck-unified-diag_${VER}_${DEBARCH}.deb"
 fi
 
 # ---- AppImage ---------------------------------------------------------

@@ -5,7 +5,7 @@ if [ "$1" = configure ]; then
   command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
   cat <<'MSG'
 
-DDT4All installed. To use USB/serial OBD adapters (ELM327 etc.) your user must be
+CK Unified Diag installed. To use USB/serial OBD adapters (ELM327 etc.) your user must be
 allowed to open serial devices. On most distributions:
 
     sudo usermod -aG dialout "$USER"      # Debian/Ubuntu/Mint/Raspberry Pi OS

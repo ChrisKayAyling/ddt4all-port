@@ -24,7 +24,7 @@
                     <Button DockPanel.Dock="Right" Classes="accent" Command="{Binding LocateDatabaseCommand}" Content="{loc:Tr 'Locate ecu.zip...'}" />
                     <StackPanel VerticalAlignment="Center" Spacing="2">
                         <TextBlock FontWeight="Medium" Text="{loc:Tr 'No database found'}" />
-                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Tr 'DDT4All needs the ECU database (ecu.zip). Locate it, or set its folder in Settings.'}" />
+                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Tr 'CK Unified Diag needs the ECU database (ecu.zip). Locate it, or set its folder in Settings.'}" />
                         <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding DatabaseError}" IsVisible="{Binding DatabaseError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
                 </DockPanel>

@@ -1,23 +1,23 @@
-# Installing DDT4All.NET
+# Installing CK Unified Diag
 
-DDT4All.NET ships **self-contained** (the .NET runtime is bundled), so nothing else needs installing.
+CK Unified Diag ships **self-contained** (the .NET runtime is bundled), so nothing else needs installing.
 Pick the package for your platform from the GitHub Releases page.
 
 | Platform | Package | Notes |
 |---|---|---|
-| Debian / Ubuntu / Mint / Raspberry Pi OS | `ddt4all_<ver>_amd64.deb`, `ddt4all_<ver>_arm64.deb` | menu entry, icon, `ddt4all` command |
-| Any Linux | `DDT4All-<ver>-x86_64.AppImage` (`aarch64` also built) | no install, no root |
-| Any Linux | `ddt4all-<ver>-linux-<arch>.tar.gz` | unpack anywhere, run `./ddt4all` |
-| Windows 10/11 | `DDT4All-<ver>-win-x64-Setup.exe` (or `win-arm64`) | start-menu entry, optional desktop icon, uninstaller |
-| Windows | `ddt4all-<ver>-win-x64-portable.zip` | unzip and run `Ddt4All.App.exe` |
-| macOS 11+ | `DDT4All-<ver>-osx-arm64.dmg` (Apple silicon) / `osx-x64.dmg` (Intel) | drag to Applications |
+| Debian / Ubuntu / Mint / Raspberry Pi OS | `ck-unified-diag_<ver>_amd64.deb`, `ck-unified-diag_<ver>_arm64.deb` | menu entry, icon, `ddt4all` command |
+| Any Linux | `CK-Unified-Diag-<ver>-x86_64.AppImage` (`aarch64` also built) | no install, no root |
+| Any Linux | `ck-unified-diag-<ver>-linux-<arch>.tar.gz` | unpack anywhere, run `./ddt4all` |
+| Windows 10/11 | `CK-Unified-Diag-<ver>-win-x64-Setup.exe` (or `win-arm64`) | start-menu entry, optional desktop icon, uninstaller |
+| Windows | `ck-unified-diag-<ver>-win-x64-portable.zip` | unzip and run `Ddt4All.App.exe` |
+| macOS 11+ | `CK-Unified-Diag-<ver>-osx-arm64.dmg` (Apple silicon) / `osx-x64.dmg` (Intel) | drag to Applications |
 
 ## Linux
 
 ```bash
-sudo apt install ./ddt4all_1.0.0_amd64.deb     # installs to /usr/lib/ddt4all, command: ddt4all
+sudo apt install ./ck-unified-diag_1.0.0_amd64.deb     # installs to /usr/lib/ddt4all, command: ddt4all
 # or
-chmod +x DDT4All-1.0.0-x86_64.AppImage && ./DDT4All-1.0.0-x86_64.AppImage
+chmod +x CK-Unified-Diag-1.0.0-x86_64.AppImage && ./CK-Unified-Diag-1.0.0-x86_64.AppImage
 ```
 
 Requirements: a desktop session (X11 or XWayland), `libfontconfig1`, ICU (`libicu*`, present on all mainstream
@@ -47,8 +47,8 @@ USB-serial adapters need their vendor driver (FTDI/CH340/CP210x); Windows Update
 
 ## macOS
 
-Open the `.dmg`, drag **DDT4All** to *Applications*. Unsigned/non-notarized builds are blocked by Gatekeeper:
-right-click the app > *Open* once, or `xattr -dr com.apple.quarantine /Applications/DDT4All.app`.
+Open the `.dmg`, drag **CK Unified Diag** to *Applications*. Unsigned/non-notarized builds are blocked by Gatekeeper:
+right-click the app > *Open* once, or `xattr -dr com.apple.quarantine "/Applications/CK Unified Diag.app"`.
 Release builds are signed and notarized when the maintainers configured the signing secrets
 (see BUILDING.md).
 

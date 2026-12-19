@@ -33,6 +33,6 @@ L
 chmod 755 "$AD/AppRun"
 ln -s ../lib/ddt4all/Ddt4All.App "$AD/usr/bin/ddt4all"
 
-OUT="$ART/DDT4All-$VER-$A.AppImage"
+OUT="$ART/CK-Unified-Diag-$VER-$A.AppImage"
 ARCH=$A "$TOOL" --appimage-extract-and-run --no-appstream "$AD" "$OUT"
 echo "-- wrote $(basename "$OUT")"

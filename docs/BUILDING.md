@@ -12,10 +12,10 @@ dotnet test  Ddt4All.sln -c Release
 
 | Host | Command | Produces (in `artifacts/`) |
 |---|---|---|
-| Linux | `installer/build.sh -r linux-x64` | `ddt4all-<v>-linux-x64.tar.gz`, `ddt4all_<v>_amd64.deb`, `DDT4All-<v>-x86_64.AppImage` |
+| Linux | `installer/build.sh -r linux-x64` | `ck-unified-diag-<v>-linux-x64.tar.gz`, `ck-unified-diag_<v>_amd64.deb`, `CK-Unified-Diag-<v>-x86_64.AppImage` |
 | Linux | `installer/build.sh -r linux-arm64` | same for arm64 (`.deb` arm64, AppImage aarch64) |
-| Windows | `.\installer\build.ps1` | `ddt4all-<v>-win-x64-portable.zip`, `DDT4All-<v>-win-x64-Setup.exe` (needs Inno Setup 6) |
-| macOS | `installer/build.sh -r osx-arm64` | `DDT4All-<v>-osx-arm64.app.zip`, `.dmg` |
+| Windows | `.\installer\build.ps1` | `ck-unified-diag-<v>-win-x64-portable.zip`, `CK-Unified-Diag-<v>-win-x64-Setup.exe` (needs Inno Setup 6) |
+| macOS | `installer/build.sh -r osx-arm64` | `CK-Unified-Diag-<v>-osx-arm64.app.zip`, `.dmg` |
 | anywhere | `installer/build.sh --all` | cross-publishes all six RIDs; packages whatever the host can build |
 
 Options: `--version X` (default `<Version>` from `Directory.Build.props`; a leading `v` is stripped),
@@ -46,7 +46,7 @@ Code signing is not wired in; add a `SignTool=` entry to `[Setup]` once a certif
 
 ## macOS details
 
-`installer/macos/make-app.sh` assembles `DDT4All.app` (Info.plist from `Info.plist.in`, `.icns`).
+`installer/macos/make-app.sh` assembles `CK Unified Diag.app` (Info.plist from `Info.plist.in`, `.icns`).
 `make-dmg.sh` uses `hdiutil` (macOS only). Optional, env-driven:
 
 | Variable | Effect |

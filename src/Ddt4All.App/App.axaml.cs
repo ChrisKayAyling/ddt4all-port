@@ -38,7 +38,7 @@ public partial class App : Application
                 });
 
             var log = Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
-            log.LogInformation("DDT4All started ({Report})", StartupTrace.Report().Replace(Environment.NewLine, "; "));
+            log.LogInformation("CK Unified Diag started ({Report})", StartupTrace.Report().Replace(Environment.NewLine, "; "));
             desktop.Exit += (_, _) =>
             {
                 settings.SaveNow();

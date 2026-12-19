@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DDT4All.NET packaging driver (Linux / macOS hosts).
+# CK Unified Diag packaging driver (Linux / macOS hosts).
 #
 #   installer/build.sh                      # host platform, all package formats possible here
 #   installer/build.sh -r linux-x64 -r win-x64
@@ -61,7 +61,7 @@ if [ ${#RIDS[@]} -eq 0 ]; then
 fi
 
 mkdir -p "$ART"
-echo "== DDT4All.NET $VERSION  rids: ${RIDS[*]}"
+echo "== CK Unified Diag $VERSION  rids: ${RIDS[*]}"
 
 publish() {
   local rid="$1" out="$ART/publish/$1"
@@ -106,12 +106,12 @@ for rid in "${RIDS[@]}"; do
     linux-*)
       "$HERE/linux/package-linux.sh" "$rid" "$VERSION" ;;
     win-*)
-      stage="$ART/stage/ddt4all-$VERSION-$rid-portable/DDT4All"
-      rm -rf "$ART/stage/ddt4all-$VERSION-$rid-portable"; mkdir -p "$stage"
+      stage="$ART/stage/ck-unified-diag-$VERSION-$rid-portable/CK Unified Diag"
+      rm -rf "$ART/stage/ck-unified-diag-$VERSION-$rid-portable"; mkdir -p "$stage"
       cp -a "$ART/publish/$rid/." "$stage/"
       cp "$HERE/assets/ddt4all.ico" "$stage/"
-      zip_dir "$stage" "$ART/ddt4all-$VERSION-$rid-portable.zip"
-      echo "-- wrote ddt4all-$VERSION-$rid-portable.zip"
+      zip_dir "$stage" "$ART/ck-unified-diag-$VERSION-$rid-portable.zip"
+      echo "-- wrote ck-unified-diag-$VERSION-$rid-portable.zip"
       if command -v iscc >/dev/null 2>&1 || command -v iscc.exe >/dev/null 2>&1; then
         "$HERE/windows/build-setup.sh" "$rid" "$VERSION"
       else

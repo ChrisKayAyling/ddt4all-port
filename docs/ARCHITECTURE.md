@@ -1,4 +1,4 @@
-# DDT4All.NET – architecture & ground rules
+# CK Unified Diag (formerly DDT4All.NET) – architecture & ground rules
 
 Port of the Python project ddt4all (reference checkout:
 `/tmp/claude-1000/-home-arc-claude-rc/87fd8699-fc28-59a3-8cff-1f345e2918d4/scratchpad/ddt4all`, read-only) to cross-platform C# / .NET 9 + Avalonia 12.

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=DDT4All
+Name=CK Unified Diag
 GenericName=ECU Diagnostic Tool
 Comment=Vehicle ECU diagnostics and parameter editing
 Exec=ddt4all

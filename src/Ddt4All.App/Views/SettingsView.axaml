@@ -146,7 +146,7 @@
                     </Grid>
                     <Rectangle Classes="sep" />
                     <Grid Classes="row" ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{loc:Tr 'Reset DDT4ALL Settings'}" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:Tr 'Reset CK Unified Diag Settings'}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Command="{Binding ResetCommand}" Classes="danger" Content="{loc:Tr 'Reset'}" />
                     </Grid>
                 </StackPanel>

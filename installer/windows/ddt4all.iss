@@ -1,4 +1,4 @@
-; Inno Setup 6 script for DDT4All.NET.
+; Inno Setup 6 script for CK Unified Diag.
 ; Compile (Windows):  iscc /DAppVersion=1.0.0 /DArch=x64 /DSourceDir=..\..\artifacts\publish\win-x64 ddt4all.iss
 ; Wrapped by installer\build.ps1 / installer/windows/build-setup.sh.
 #ifndef AppVersion
@@ -13,14 +13,14 @@
 #ifndef OutDir
   #define OutDir "..\..\artifacts"
 #endif
-#define AppName "DDT4All"
+#define AppName "CK Unified Diag"
 #define AppExe  "Ddt4All.App.exe"
 
 [Setup]
 AppId={{6F1C2B7E-3D54-4B8A-9E5A-0D7D4A11C4E2}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=DDT4All.NET contributors
+AppPublisher=CK Unified Diag contributors
 AppPublisherURL=https://github.com/cedricp/ddt4all
 AppSupportURL=https://github.com/cedricp/ddt4all
 DefaultDirName={autopf}\{#AppName}
@@ -32,7 +32,7 @@ SetupIconFile=..\assets\ddt4all.ico
 LicenseFile=..\..\LICENSE
 #endif
 OutputDir={#OutDir}
-OutputBaseFilename=DDT4All-{#AppVersion}-win-{#Arch}-Setup
+OutputBaseFilename=CK-Unified-Diag-{#AppVersion}-win-{#Arch}-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -58,6 +58,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\assets\ddt4all.ico"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Shortcuts from before the rename (the AppId is unchanged, so an update replaces the old DDT4All).
+Type: files; Name: "{group}\DDT4All.lnk"
+Type: files; Name: "{group}\Uninstall DDT4All.lnk"
+Type: files; Name: "{autodesktop}\DDT4All.lnk"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\ddt4all.ico"
