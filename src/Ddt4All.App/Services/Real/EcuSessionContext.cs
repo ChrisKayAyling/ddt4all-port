@@ -13,7 +13,15 @@ public static class EcuSessionContext
         bool busy = false;
         void FromSession()
         {
-            if (busy || session.Ecu is not { } e || ReferenceEquals(ctx.Ecu, e)) return;
+            if (busy) return;
+            if (session.Ecu is not { } e)
+            {
+                if (ctx.Ecu is null) return;
+                busy = true;                    // the ECU was closed (another manufacturer was selected)
+                try { ctx.Ecu = null; ctx.Layout = null; ctx.SourcePath = null; } finally { busy = false; }
+                return;
+            }
+            if (ReferenceEquals(ctx.Ecu, e)) return;
             busy = true;
             try { ctx.SetEcu(e, session.Layout, session.SourcePath); } finally { busy = false; }
         }

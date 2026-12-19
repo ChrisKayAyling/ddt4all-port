@@ -20,4 +20,5 @@ public sealed partial class NavItem : ObservableObject
     public Geometry Icon { get; }
     public string Title => Loc.T(_titleKey);
     [ObservableProperty] private bool _isActive;
+    [ObservableProperty] private bool _isVisible = true;
 }

@@ -10,6 +10,9 @@ public sealed class AppSettings
     public string Accent { get; set; } = "blue";
     public string LogLevel { get; set; } = "Information";
 
+    /// <summary>Car maker the app works for: renault | vag | bmw (unknown values fall back to renault).</summary>
+    public string Manufacturer { get; set; } = "renault";
+
     public string? EcuZipPath { get; set; }
     public string? EcuDirectory { get; set; }
     public string? GraphicsDirectory { get; set; }

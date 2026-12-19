@@ -360,9 +360,10 @@ public sealed partial class ElmTransport : IAddressableTransport
         await AtAsync(_opt.IsoTp == IsoTpMode.Manual ? "ATCAF0" : "ATCAF1", ct).ConfigureAwait(false);
         await AtAsync("ATS0", ct).ConfigureAwait(false);
         await AtAsync("ATAL", ct).ConfigureAwait(false);
-        if (_opt.CanTimeoutMs > 0)
-            await AtAsync("ATST " + Math.Min(255, _opt.CanTimeoutMs / 4).ToString("X2"), ct).ConfigureAwait(false);
-        await AtAsync("ATAT1", ct).ConfigureAwait(false);
+        int timeoutMs = e.ResponseTimeoutMs > 0 ? e.ResponseTimeoutMs : _opt.CanTimeoutMs;
+        if (timeoutMs > 0)
+            await AtAsync("ATST " + Math.Clamp(timeoutMs / 4, 1, 255).ToString("X2"), ct).ConfigureAwait(false);
+        await AtAsync(e.FixedTiming ? "ATAT0" : "ATAT1", ct).ConfigureAwait(false);
 
         if (e.ExtAddress is byte ext && _opt.IsoTp == IsoTpMode.ElmAutomatic)
         {
@@ -487,6 +488,8 @@ public sealed partial class ElmTransport : IAddressableTransport
     private ValueTask<byte[]> RequestCoreAsync(EcuAddress ecu, byte[] req, CancellationToken ct) => ecu.Protocol switch
     {
         EcuProtocol.Can when _opt.IsoTp == IsoTpMode.Manual => CanManualAsync(ecu, req, ct),
+        EcuProtocol.Can when ecu.RxExtAddress is not null =>
+            throw new NotSupportedException("Separate tester/ECU address bytes (BMW) need IsoTpMode.Manual."),
         EcuProtocol.Can => CanAutomaticAsync(ecu, req, ct),
         _ => KLineAsync(req, ct),
     };
@@ -509,19 +512,22 @@ public sealed partial class ElmTransport : IAddressableTransport
         return r;
     }
 
-    private static List<byte[]> ParseFrames(ElmReply r)
+    private static List<byte[]> ParseFrames(ElmReply r, EcuAddress? ecu = null)
     {
         var list = new List<byte[]>(r.Lines.Count);
         foreach (var line in r.Lines)
-            if (Hex.IsHexLine(line) && Hex.TryParse(line, out var b) && b.Length > 0) list.Add(b);
+            if (Hex.IsHexLine(line) && Hex.TryParse(line, out var b) && b.Length > 0 && IsForUs(b, ecu)) list.Add(b);
         return list;
     }
+
+    /// <summary>False for a frame whose extended address byte says it is meant for another tester/module.</summary>
+    private static bool IsForUs(byte[] frame, EcuAddress? ecu) => ecu?.RxExtAddress is not byte rx || frame[0] == rx;
 
     private async ValueTask<byte[]> CanManualAsync(EcuAddress ecu, byte[] req, CancellationToken ct)
     {
         byte? ext = ecu.ExtAddress;
         int extOff = ext.HasValue ? 1 : 0;
-        var frames = IsoTp.Segment(req, ext, _opt.PadByte);
+        var frames = IsoTp.Segment(req, ext, ecu.PadByte ?? _opt.PadByte);
         int sid = req[0];
         bool responsesOff = false;
 
@@ -531,7 +537,7 @@ public sealed partial class ElmTransport : IAddressableTransport
             int next = 1;
             while (next < frames.Count)
             {
-                var fcFrame = ParseFrames(reply).FirstOrDefault(f => f.Length > extOff && IsoTp.TypeOf(f, extOff) == IsoTpFrameType.FlowControl);
+                var fcFrame = ParseFrames(reply, ecu).FirstOrDefault(f => f.Length > extOff && IsoTp.TypeOf(f, extOff) == IsoTpFrameType.FlowControl);
                 if (fcFrame is null) throw new EcuTimeoutException("No ISO-TP flow control from ECU.");
                 var fc = IsoTp.ParseFlowControl(fcFrame, extOff);
                 if (fc.Overflow) throw new ProtocolException("ECU reported ISO-TP buffer overflow.");
@@ -573,7 +579,7 @@ public sealed partial class ElmTransport : IAddressableTransport
     {
         int extOff = ecu.ExtAddress.HasValue ? 1 : 0;
         var rx = new IsoTpReassembler(extOff);
-        var frames = ParseFrames(first);
+        var frames = ParseFrames(first, ecu);
         byte[]? fallback = null;
         int pendingSeen = 0;
         bool triedUnmatched = false;
@@ -622,12 +628,14 @@ public sealed partial class ElmTransport : IAddressableTransport
                 {
                     int n = Math.Min(rx.FramesRemaining, _rxBlock);
                     var fcBytes = IsoTp.BuildFlowControl(0, n, 0, ecu.ExtAddress);
-                    string hex = Hex.ToString(fcBytes) + n.ToString("X");   // trailing digit: expect n frames
+                    string hex = ecu.PadByte is byte pad
+                        ? Hex.ToString(IsoTp.Pad(fcBytes, pad))             // full 8-byte frame: no count suffix (clone bug)
+                        : Hex.ToString(fcBytes) + n.ToString("X");          // trailing digit: expect n frames
                     var r = await _conn.SendLockedAsync(hex, RequestTimeout, ct).ConfigureAwait(false);
                     if (r.TimedOut) throw new EcuTimeoutException("Adapter did not answer flow control.");
                     if (r.Error == "BUFFER FULL") throw new ElmErrorException("BUFFER FULL", "multi-frame receive");
                     int got = 0;
-                    foreach (var cf in ParseFrames(r))
+                    foreach (var cf in ParseFrames(r, ecu))
                     {
                         if (IsoTp.TypeOf(cf, extOff) != IsoTpFrameType.Consecutive) continue;
                         try { rx.Feed(cf); } catch (ProtocolException) { _conn.Counters.FrameErrors++; throw; }
@@ -698,7 +706,7 @@ public sealed partial class ElmTransport : IAddressableTransport
         {
             await foreach (var line in _conn.MonitorLockedAsync(Profile.IsStn ? "STMA" : "ATMA", cts.Token).ConfigureAwait(false))
             {
-                if (!Hex.IsHexLine(line) || !Hex.TryParse(line, out var f) || f.Length == 0) continue;
+                if (!Hex.IsHexLine(line) || !Hex.TryParse(line, out var f) || f.Length == 0 || !IsForUs(f, ecu)) continue;
                 collected.Add(f);
                 if (stop(f)) return collected;
                 cts.CancelAfter(window); // some other frame / pending notice: keep waiting

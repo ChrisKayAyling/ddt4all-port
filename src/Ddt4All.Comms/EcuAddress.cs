@@ -44,6 +44,21 @@ public sealed record EcuAddress
     public bool Is29Bit { get; init; }
     /// <summary>ISO-TP extended addressing byte (ELM "ATCEA hh"), if the ECU uses it.</summary>
     public byte? ExtAddress { get; init; }
+    /// <summary>
+    /// Address byte the ECU puts in front of its own frames when it differs from <see cref="ExtAddress"/>: with BMW D-CAN the tester
+    /// sends <c>[module] [PCI] ...</c> on 6F1 and module xx answers <c>[F1] [PCI] ...</c> on 6xx. Frames with another first byte are ignored.
+    /// Null (default): the address byte of received frames is not checked.
+    /// </summary>
+    public byte? RxExtAddress { get; init; }
+    /// <summary>Pads CAN frames sent to this ECU to 8 bytes (overrides <c>ElmOptions.PadByte</c>). Null: adapter setting.</summary>
+    public byte? PadByte { get; init; }
+    /// <summary>The longest the adapter waits for this ECU (ELM "ATST"). 0: adapter setting.</summary>
+    public int ResponseTimeoutMs { get; init; }
+    /// <summary>
+    /// Always wait the full timeout (ELM "ATAT0") instead of letting the adapter shorten it to what it saw before (adaptive timing).
+    /// Safe for slow modules, but slow: without a response count every exchange takes the whole timeout.
+    /// </summary>
+    public bool FixedTiming { get; init; }
     public byte? FuncAddress { get; init; }
     public CanSpeed Speed { get; init; }
     /// <summary>Optional diagnostic-session request (e.g. 10 C0) sent after addressing; re-sent after keep-alive silence.</summary>

@@ -35,6 +35,11 @@ public sealed class FakeCanEcu : ISimulatedEcu
     public uint ResponseId { get; }
     public bool Is29Bit { get; }
     public byte? ExtAddress { get; }
+    /// <summary>Address byte put in front of the ECU's own frames when it differs from <see cref="ExtAddress"/> (BMW: F1, the tester).</summary>
+    public byte? ResponseExtAddress { get; init; }
+    private byte? TxExt => ResponseExtAddress ?? ExtAddress;
+    /// <summary>Virtual delay added to every answer (slow module behind a gateway).</summary>
+    public TimeSpan ResponseDelay { get; set; }
     public EcuScript Script { get; }
 
     /// <summary>Block size the ECU announces in its flow control to the tester (0 = no limit).</summary>
@@ -73,7 +78,7 @@ public sealed class FakeCanEcu : ISimulatedEcu
                     try { _rx.Feed(tx.Data); } catch (ProtocolException) { return; }
                     _cfInBlock = 0;
                     if (type == IsoTpFrameType.First)
-                        Emit(emit, IsoTp.BuildFlowControl(0, BlockSize, StMin, ExtAddress), TimeSpan.Zero);
+                        Emit(emit, IsoTp.BuildFlowControl(0, BlockSize, StMin, TxExt), TimeSpan.Zero);
                     else Complete(emit);
                     break;
                 }
@@ -85,7 +90,7 @@ public sealed class FakeCanEcu : ISimulatedEcu
                     else if (BlockSize > 0 && ++_cfInBlock == BlockSize)
                     {
                         _cfInBlock = 0;   // block done: grant the next one
-                        Emit(emit, IsoTp.BuildFlowControl(0, BlockSize, StMin, ExtAddress), TimeSpan.Zero);
+                        Emit(emit, IsoTp.BuildFlowControl(0, BlockSize, StMin, TxExt), TimeSpan.Zero);
                     }
                     break;
                 }
@@ -99,8 +104,8 @@ public sealed class FakeCanEcu : ISimulatedEcu
         _rx.Reset();
         foreach (var reply in Script.Handle(request))
         {
-            var frames = IsoTp.Segment(reply.Payload, ExtAddress, PadByte);
-            _out.Enqueue(new OutMessage { Frames = new Queue<byte[]>(frames), Delay = reply.Delay });
+            var frames = IsoTp.Segment(reply.Payload, TxExt, PadByte);
+            _out.Enqueue(new OutMessage { Frames = new Queue<byte[]>(frames), Delay = reply.Delay + ResponseDelay });
         }
         _current = null;
         _blockLeft = -1;

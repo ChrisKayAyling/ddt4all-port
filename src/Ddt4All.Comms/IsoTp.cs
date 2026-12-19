@@ -70,7 +70,8 @@ public static class IsoTp
         return frames;
     }
 
-    private static byte[] Pad(byte[] frame, byte? pad)
+    /// <summary>Pads a CAN frame to 8 bytes (no-op without a pad byte or for full frames).</summary>
+    public static byte[] Pad(byte[] frame, byte? pad)
     {
         if (pad is null || frame.Length >= 8) return frame;
         var p = new byte[8];

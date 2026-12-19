@@ -54,6 +54,14 @@ public sealed class EcuCatalog
     public IReadOnlyList<string> Protocols { get; }
 }
 
-public sealed record DtcItem(string Code, string Description, string Status, bool IsActive);
+public sealed record DtcItem(string Code, string Description, string Status, bool IsActive)
+{
+    /// <summary>Control unit the fault was read from ("15 Airbag"); empty for the single-ECU Renault read.</summary>
+    public string Module { get; init; } = "";
+    public bool HasModule => Module.Length > 0;
+    public string? ModuleHref { get; init; }
+    /// <summary>The code as the ECU sent it (needed for freeze frames).</summary>
+    public Ddt4All.Comms.Diagnostics.Dtc? Raw { get; init; }
+}
 
 public readonly record struct CanFrame(uint Id, byte[] Data, long Timestamp);

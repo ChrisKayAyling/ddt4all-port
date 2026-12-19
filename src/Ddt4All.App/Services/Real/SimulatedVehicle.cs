@@ -37,7 +37,14 @@ public sealed class SimulatedVehicle : IAsyncDisposable
 
         if (db is not null) AddDatabaseEcus(bus, db, addressing, names, usedIds);
         if (names.Count == 0) AddDefaultEcus(bus, addressing, names, usedIds);
+        return Create(bus, names);
+    }
 
+    /// <summary>A simulated adapter in front of a ready-made bus (the VAG and BMW simulators).</summary>
+    public static SimulatedVehicle Create(SimulatedBus bus) => Create(bus, bus.Ecus.Select(e => e.Name).ToArray());
+
+    private static SimulatedVehicle Create(SimulatedBus bus, IReadOnlyList<string> names)
+    {
         var (host, device) = SimulatedElm.Create(bus, new SimulatedElmOptions { Version = "ELM327 v1.5", Voltage = 12.6 });
         var v = new SimulatedVehicle(bus, device, host, names);
         var frames = new List<(uint, byte[])>();

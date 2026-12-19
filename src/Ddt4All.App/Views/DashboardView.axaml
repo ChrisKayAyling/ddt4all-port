@@ -134,12 +134,12 @@
                     </Grid>
                     <Grid ColumnDefinitions="260,16,Auto,*,Auto" IsEnabled="{Binding !Scan.IsScanning}">
                         <StackPanel>
-                            <TextBlock Classes="label" Text="{loc:Tr 'Vehicle project'}" />
+                            <TextBlock Classes="label" Text="{Binding Scan.FilterLabel}" />
                             <ComboBox ItemsSource="{Binding Scan.ProjectFilters}" SelectedItem="{Binding Scan.SelectedProject}" HorizontalAlignment="Stretch">
                                 <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:ChoiceItem"><TextBlock Text="{Binding Title}" /></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
                         </StackPanel>
-                        <CheckBox Grid.Column="2" VerticalAlignment="Bottom" IsChecked="{Binding Scan.IncludeKLine}" Content="{loc:Tr 'Include K-line (slow)'}" />
+                        <CheckBox Grid.Column="2" VerticalAlignment="Bottom" IsChecked="{Binding Scan.IncludeKLine}" IsVisible="{Binding Scan.HasDatabase}" Content="{loc:Tr 'Include K-line (slow)'}" />
                     </Grid>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button Classes="accent" Command="{Binding Scan.StartScanCommand}" Content="{loc:Tr 'Scan for ECUs'}" />

@@ -54,21 +54,29 @@ public static class AppHost
         s.AddSingleton<IDialogService>(_ => o.Dialogs ?? new DialogService());
         s.AddSingleton<IFilePickerService>(_ => o.FilePicker ?? new FilePickerService());
         s.AddSingleton(_ => new SessionState());
+        s.AddSingleton<IManufacturerService>(sp => new ManufacturerService(settings, sp.GetRequiredService<SessionState>()));
         s.AddSingleton<Ddt4All.App.ViewModels.Screens.IScreenSession>(sp => sp.GetService<IEcuSession>() is { } es
             ? new Ddt4All.App.ViewModels.Screens.EcuSessionAdapter(es)
             : new Ddt4All.App.ViewModels.Screens.EcuContextAdapter(sp.GetRequiredService<IEcuContext>()));
 
         // --- seams to Core / Comms: replace these fakes with the real implementations ---
         // real Core/Comms implementations by default; the fakes (Services/Fakes) are for tests and design time (pass them in AppHostOptions)
-        s.AddSingleton<IEcuCatalogService>(sp => o.Catalog ?? new EcuCatalogService(settings, sp.GetRequiredService<ILoggerFactory>().CreateLogger<EcuCatalogService>()));
-        s.AddSingleton<IConnectionService>(sp => o.Connection ?? new ConnectionService(settings, sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger<ConnectionService>()));
+        s.AddSingleton<IEcuCatalogService>(sp => new ManufacturerCatalogService(
+            o.Catalog ?? new EcuCatalogService(settings, sp.GetRequiredService<ILoggerFactory>().CreateLogger<EcuCatalogService>()), sp.GetRequiredService<IManufacturerService>()));
+        s.AddSingleton<IConnectionService>(sp => o.Connection ?? new ConnectionService(settings, sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger<ConnectionService>(),
+            sp.GetRequiredService<IManufacturerService>()));
         s.AddSingleton<IEcuSession>(sp => o.EcuSession ?? new Real.EcuSession(sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<IConnectionService>(),
-            sp.GetRequiredService<SessionState>(), settings, sp.GetRequiredService<ILoggerFactory>().CreateLogger<Real.EcuSession>()));
-        s.AddSingleton<IDiagnosticsService>(sp => o.Diagnostics ?? new DiagnosticsService(sp.GetRequiredService<IEcuSession>(), sp.GetRequiredService<SessionState>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger<DiagnosticsService>()));
+            sp.GetRequiredService<SessionState>(), settings, sp.GetRequiredService<ILoggerFactory>().CreateLogger<Real.EcuSession>(), sp.GetRequiredService<IManufacturerService>()));
+        s.AddSingleton<IModuleDiagnosticsService>(sp => new ModuleDiagnosticsService(sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IConnectionService>(),
+            sp.GetRequiredService<SessionState>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger<ModuleDiagnosticsService>()));
+        s.AddSingleton<IDiagnosticsService>(sp => new ManufacturerDiagnosticsService(
+            o.Diagnostics ?? new DiagnosticsService(sp.GetRequiredService<IEcuSession>(), sp.GetRequiredService<SessionState>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger<DiagnosticsService>()),
+            sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IModuleDiagnosticsService>(), sp.GetRequiredService<IEcuSession>()));
         s.AddSingleton<ISnifferService>(sp => o.Sniffer ?? (sp.GetRequiredService<IConnectionService>() is ConnectionService cs
             ? new SnifferService(cs, sp.GetRequiredService<ILoggerFactory>().CreateLogger<SnifferService>()) : new FakeSnifferService()));
-        s.AddSingleton<IScanService>(sp => o.Scan ?? new EcuScanService(sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<IConnectionService>(),
-            log: sp.GetRequiredService<ILoggerFactory>().CreateLogger<EcuScanService>()));
+        s.AddSingleton<IScanService>(sp => o.Scan ?? new ManufacturerScanService(new EcuScanService(sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<IConnectionService>(),
+            log: sp.GetRequiredService<ILoggerFactory>().CreateLogger<EcuScanService>()),
+            sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IModuleDiagnosticsService>(), sp.GetRequiredService<IConnectionService>()));
 
         s.AddSingleton<IEcuContext>(sp => o.EcuContext ?? EcuSessionContext.Attach(new EcuContext(sp.GetRequiredService<IConnectionService>(), sp.GetRequiredService<SessionState>()), sp.GetRequiredService<IEcuSession>()));
 
@@ -76,7 +84,7 @@ public static class AppHost
         s.AddSingleton<Func<PageId, PageViewModel>>(sp => id => CreatePage(sp, id));
         s.AddSingleton(sp => new MainWindowViewModel(sp.GetRequiredService<Func<PageId, PageViewModel>>(), sp.GetRequiredService<IConnectionService>(),
             sp.GetRequiredService<SessionState>(), sp.GetRequiredService<INotificationService>(), sp.GetRequiredService<IDialogService>(),
-            sp.GetRequiredService<ISettingsService>()));
+            sp.GetRequiredService<ISettingsService>(), sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IEcuSession>()));
         s.AddSingleton<INavigationService>(sp => sp.GetRequiredService<MainWindowViewModel>());
         return s.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = false, ValidateOnBuild = false });
     }
@@ -90,11 +98,13 @@ public static class AppHost
         return id switch
         {
             PageId.Dashboard => new DashboardViewModel(G<IConnectionService>(), G<ISettingsService>(), G<INotificationService>(), nav, Log<DashboardViewModel>(),
-                new ScanViewModel(G<IScanService>(), G<IEcuCatalogService>(), G<IConnectionService>(), G<IEcuSession>(), G<IFilePickerService>(), G<INotificationService>(), nav)),
-            PageId.EcuBrowser => new EcuBrowserViewModel(G<IEcuCatalogService>(), nav, G<INotificationService>(), G<SessionState>(), G<ISettingsService>(), Log<EcuBrowserViewModel>(), G<IEcuSession>(), G<IFilePickerService>()),
+                new ScanViewModel(G<IScanService>(), G<IEcuCatalogService>(), G<IConnectionService>(), G<IEcuSession>(), G<IFilePickerService>(), G<INotificationService>(), nav,
+                    G<IManufacturerService>(), G<IModuleDiagnosticsService>())),
+            PageId.EcuBrowser => new EcuBrowserViewModel(G<IEcuCatalogService>(), nav, G<INotificationService>(), G<SessionState>(), G<ISettingsService>(), Log<EcuBrowserViewModel>(), G<IEcuSession>(), G<IFilePickerService>(), G<IManufacturerService>()),
             PageId.Screens => new Ddt4All.App.ViewModels.Screens.ScreensViewModel(G<SessionState>(), G<Ddt4All.App.ViewModels.Screens.IScreenSession>(), G<INotificationService>(), G<IDialogService>(), G<IFilePickerService>(), nav),
             PageId.Requests => new RequestsViewModel(G<IEcuContext>(), G<IConnectionService>(), G<SessionState>(), G<INotificationService>(), G<IDialogService>(), G<IFilePickerService>()),
-            PageId.Dtcs => new DtcViewModel(G<IDiagnosticsService>(), G<IConnectionService>(), G<SessionState>(), G<INotificationService>(), G<IDialogService>()),
+            PageId.Dtcs => new DtcViewModel(G<IDiagnosticsService>(), G<IConnectionService>(), G<SessionState>(), G<INotificationService>(), G<IDialogService>(),
+                G<IManufacturerService>(), G<IModuleDiagnosticsService>(), G<IEcuSession>()),
             PageId.Terminal => new TerminalViewModel(G<IConnectionService>(), G<SessionState>(), G<INotificationService>()),
             PageId.Sniffer => new SnifferViewModel(G<ISnifferService>(), G<INotificationService>()),
             PageId.DataEditor => new DataEditorViewModel(G<IEcuContext>(), G<INotificationService>(), G<IDialogService>(), G<IFilePickerService>(), G<ISettingsService>()),

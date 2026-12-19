@@ -107,7 +107,7 @@ public sealed partial class GraphsViewModel : PageViewModel
                 foreach (var item in r.ReceiveItems)
                 {
                     var data = item.Data ?? ecu.GetData(item.Name);
-                    if (data is null || data.BytesAscii || data.HasList) continue;
+                    if (data is null || data.BytesAscii || data.VariableLength || data.HasList) continue;
                     var p = new GraphParam(r, item, data);
                     p.PropertyChanged += OnParamChanged;
                     _all.Add(p);

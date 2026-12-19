@@ -18,6 +18,7 @@ public sealed partial class EcuBrowserViewModel : PageViewModel
     private readonly ILogger<EcuBrowserViewModel>? _log;
     private readonly IEcuSession? _ecuSession;
     private readonly IFilePickerService? _picker;
+    private readonly IManufacturerService? _maker;
     private EcuCatalog _data = EcuCatalog.Empty;
     private CancellationTokenSource? _filterCts;
     private bool _loaded;
@@ -25,8 +26,15 @@ public sealed partial class EcuBrowserViewModel : PageViewModel
 
     public EcuBrowserViewModel(IEcuCatalogService catalog, INavigationService nav, INotificationService toasts,
         SessionState session, ISettingsService settings, ILogger<EcuBrowserViewModel>? log = null,
-        IEcuSession? ecuSession = null, IFilePickerService? picker = null)
+        IEcuSession? ecuSession = null, IFilePickerService? picker = null, IManufacturerService? maker = null)
     {
+        _maker = maker;
+        if (maker is not null) maker.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            OnPropertyChanged(nameof(Intro)); OnPropertyChanged(nameof(VehicleHeader)); OnPropertyChanged(nameof(FileHeader)); OnPropertyChanged(nameof(IsDatabase));
+            SelectedRow = null; SearchText = "";
+            if (_loaded) _ = LoadAsync();
+        });
         _ecuSession = ecuSession; _picker = picker;
         _catalog = catalog; _nav = nav; _toasts = toasts; _session = session; _settings = settings; _log = log;
         GroupModes = [new("none", "No grouping"), new("project", Loc.T("By vehicle")), new("protocol", "By protocol")];
@@ -59,6 +67,13 @@ public sealed partial class EcuBrowserViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<object> _rows = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection)), NotifyPropertyChangedFor(nameof(NoSelection))] private EcuEntry? _selectedEntry;
     [ObservableProperty] private object? _selectedRow;
+
+    /// <summary>True for ecu.zip ECUs (Renault); false when the list shows the module table of another maker.</summary>
+    public bool IsDatabase => _maker is not { UsesModules: true };
+    public string Intro => IsDatabase ? Loc.T("Search the ECU database by name, address, vehicle or protocol.")
+        : Loc.F("Known control units of {0}. Scan the car to see which it has.", _maker!.Current.Name);
+    public string VehicleHeader => IsDatabase ? Loc.T("Vehicle") : Loc.T("Area");
+    public string FileHeader => IsDatabase ? Loc.T("File") : Loc.T("CAN identifiers");
 
     public bool HasSelection => SelectedEntry is not null;
     public bool NoSelection => SelectedEntry is null;

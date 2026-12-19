@@ -10,6 +10,7 @@ Toolchain: `export PATH=$HOME/.dotnet:$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET
 |---|---|
 | src/Ddt4All.Core | Pure logic, no UI, no I/O besides ecu.zip/files. ECU model, XML+JSON loaders, bit codec, ecu.zip database & index, screens/layout model. |
 | src/Ddt4All.Comms | Transports: ELM327-family, serial, ISO-TP, CAN/KWP/ISO8 init, scanner, DoIP, sniffer, simulator. Implements `Core.Abstractions.IEcuTransport`. |
+| src/Ddt4All.Manufacturers | Car makers without ecu.zip (VW group, BMW): module tables, UDS diagnostics, fault texts, simulators. See [MANUFACTURERS.md](MANUFACTURERS.md). |
 | src/Ddt4All.App | Avalonia UI (MVVM, CommunityToolkit.Mvvm, compiled bindings). |
 | tests/* | xUnit tests + BenchmarkDotNet. Each agent owns tests for its project. |
 | installer/ | Packaging scripts (publish, deb/tar/AppImage, Inno Setup, macOS app bundle). |

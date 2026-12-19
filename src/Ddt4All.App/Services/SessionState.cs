@@ -11,5 +11,11 @@ public sealed partial class SessionState : ObservableObject
     /// <summary>Diagnostic service ids that are harmless (read-only) outside expert mode (from the Python reference).</summary>
     private static readonly byte[] SafeServices = [0x10, 0x12, 0x14, 0x17, 0x19, 0x1A, 0x21, 0x22, 0x23, 0x3E];
 
-    public bool IsSafeRequest(byte serviceId) => Array.IndexOf(SafeServices, serviceId) >= 0;
+    /// <summary>
+    /// The reference treats service 14 (clear fault memory) as harmless. That stays so for Renault; for the other makers every way to send it,
+    /// the terminal included, needs expert mode.
+    /// </summary>
+    public bool ClearNeedsExpertMode { get; set; }
+
+    public bool IsSafeRequest(byte serviceId) => Array.IndexOf(SafeServices, serviceId) >= 0 && !(serviceId == 0x14 && ClearNeedsExpertMode);
 }

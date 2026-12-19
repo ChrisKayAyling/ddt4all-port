@@ -33,6 +33,11 @@ public sealed class EcuData : INamed
     public bool Binary { get; set; }
     /// <summary>Value is ASCII text.</summary>
     public bool BytesAscii { get; set; }
+    /// <summary>
+    /// The value is whatever the reply still holds from its first byte on, up to <see cref="BytesCount"/> bytes (UDS identification
+    /// strings have no fixed length). Only used by generated definitions (VAG, BMW); kept in JSON files as "variablelength", XML has no room for it.
+    /// </summary>
+    public bool VariableLength { get; set; }
     /// <summary>Scale step.</summary>
     public double Step { get; set; } = 1.0;
     /// <summary>Scale offset.</summary>
@@ -104,7 +109,7 @@ public sealed class EcuData : INamed
     public bool TryGetNumeric(ReadOnlySpan<byte> frame, DataItem item, ByteOrder ecuOrder, out double value)
     {
         value = 0;
-        if (BytesAscii || BitsCount > 64 || !TryGetRaw(frame, item, ecuOrder, out ulong raw)) return false;
+        if (BytesAscii || VariableLength || BitsCount > 64 || !TryGetRaw(frame, item, ecuOrder, out ulong raw)) return false;
         double dv = ScaleInput(raw);
         if (!Scaled) { value = dv; return true; }
         if (DivideBy == 0) return false;
@@ -121,6 +126,7 @@ public sealed class EcuData : INamed
     /// </summary>
     public string? GetDisplayValue(ReadOnlySpan<byte> frame, DataItem item, ByteOrder ecuOrder)
     {
+        if (VariableLength) return GetVariableLengthValue(frame, item);
         int len = RawByteLength;
         if (len <= 0) return null;
         Span<byte> buf = len <= 256 ? stackalloc byte[len] : new byte[len];
@@ -145,6 +151,17 @@ public sealed class EcuData : INamed
         if (DivideBy == 0) return null;
         double dv = fits ? ScaleInput(raw) : BigNumber(buf);
         return FormatNumber((dv * Step + Offset) / DivideBy);
+    }
+
+    private string? GetVariableLengthValue(ReadOnlySpan<byte> frame, DataItem item)
+    {
+        int start = item.FirstByte - 1;
+        if (start < 0 || frame.Length <= start) return null;
+        var value = frame.Slice(start, Math.Min(BytesCount, frame.Length - start));
+        if (!BytesAscii) return HexUtil.ToHex(value, spaced: true);
+        var sb = new StringBuilder(value.Length);
+        foreach (var b in value) if (b is >= 0x20 and < 0x7F) sb.Append((char)b);
+        return sb.ToString().Trim();
     }
 
     private static double BigNumber(ReadOnlySpan<byte> be) => (double)new BigInteger(be, isUnsigned: true, isBigEndian: true);

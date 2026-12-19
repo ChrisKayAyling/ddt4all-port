@@ -6,12 +6,15 @@
              xmlns:loc="using:Ddt4All.App.Localization"
              x:Class="Ddt4All.App.Views.DtcView"
              x:DataType="vm:DtcViewModel">
-    <Grid RowDefinitions="Auto,*" Margin="28 24 28 20" RowSpacing="16">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="28 24 28 20">
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <CheckBox IsChecked="{Binding IncludeHistory}" IsVisible="{Binding HasHistoryOption}" Content="{loc:Tr 'Include history'}" ToolTip.Tip="{loc:Tr 'Also list codes that are no longer confirmed or pending'}" />
+                <Button Command="{Binding CancelCommand}" IsVisible="{Binding ShowCancel}" Content="{loc:Tr 'Cancel'}" />
                 <Button Command="{Binding ClearCommand}" Classes="danger" IsEnabled="{Binding CanClear}" ToolTip.Tip="{loc:Tr 'Expert mode required'}">
                     <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static svc:Icons.Delete}" Width="14" Height="14" /><TextBlock Text="{loc:Tr 'Clear DTCs'}" /></StackPanel>
                 </Button>
+                <Button Command="{Binding ReadAllCommand}" IsVisible="{Binding HasModules}" Content="{loc:Tr 'Read all modules'}" />
                 <Button Command="{Binding ReadCommand}" Classes="accent">
                     <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{x:Static svc:Icons.Refresh}" Width="14" Height="14" /><TextBlock Text="{loc:Tr 'Read DTC'}" /></StackPanel>
                 </Button>
@@ -22,7 +25,7 @@
             </StackPanel>
         </DockPanel>
 
-        <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
+        <Border Grid.Row="1" Classes="card" Padding="0" Margin="0 16 0 0" ClipToBounds="True">
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Height="36" ColumnDefinitions="110,*,200" Background="{DynamicResource SurfaceAltBrush}">
                     <TextBlock Classes="caption" Text="{loc:Tr 'Code'}" VerticalAlignment="Center" Margin="16 0 0 0" FontWeight="SemiBold" />
@@ -30,12 +33,15 @@
                     <TextBlock Grid.Column="2" Classes="caption" Text="{loc:Tr 'Status'}" VerticalAlignment="Center" FontWeight="SemiBold" />
                 </Grid>
                 <ProgressBar Grid.Row="1" Height="2" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
-                <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0">
+                <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Background="Transparent" BorderThickness="0">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="m:DtcItem">
                             <Grid Height="44" ColumnDefinitions="110,*,200">
                                 <TextBlock Text="{Binding Code}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16 0 0 0" />
-                                <TextBlock Grid.Column="1" Text="{Binding Description}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="caption" Text="{Binding Module}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasModule}" />
+                                </StackPanel>
                                 <Border Grid.Column="2" Classes="pill statuspill" Classes.active="{Binding IsActive}" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Status}" FontSize="11" />
                                 </Border>
@@ -53,5 +59,14 @@
                 </StackPanel>
             </Grid>
         </Border>
+
+        <!-- freeze frame of the selected fault (makers with a module table) -->
+        <Border Grid.Row="2" Classes="card" Margin="0 16 0 0" IsVisible="{Binding ShowDetails}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="h2"><Run Text="{loc:Tr 'Freeze frame'}" /><Run Text="  " /><Run Text="{Binding SelectedItem.Code}" /></TextBlock>
+                <SelectableTextBlock Text="{Binding DetailsText}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+        <TextBlock Grid.Row="3" Classes="caption" Margin="0 10 0 0" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" />
     </Grid>
 </UserControl>

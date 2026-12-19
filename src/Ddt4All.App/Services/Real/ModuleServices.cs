@@ -1,0 +1,171 @@
+using Ddt4All.App.Localization;
+using Ddt4All.App.Models;
+using Ddt4All.Comms;
+using Ddt4All.Comms.Diagnostics;
+using Ddt4All.Comms.Scanning;
+using Ddt4All.Manufacturers;
+using Microsoft.Extensions.Logging;
+
+namespace Ddt4All.App.Services.Real;
+
+/// <summary>Faults of several modules, plus the modules that could not be read.</summary>
+public sealed record ModuleDtcReport(IReadOnlyList<DtcItem> Items, int ModulesRead, IReadOnlyList<string> Problems);
+
+/// <summary>Whole-car functions of the makers with a module table (VAG, BMW). All of them throw when not connected.</summary>
+public interface IModuleDiagnosticsService
+{
+    Task<IReadOnlyList<FoundModule>> ScanAsync(bool allModules, IProgress<ScanProgress>? progress, Action<FoundModule>? onFound, CancellationToken ct);
+    Task<string?> ReadVinAsync(CancellationToken ct = default);
+    /// <summary>Reads the open module, or with <paramref name="href"/> null every fitted module (scanning first when there was no scan yet).</summary>
+    Task<ModuleDtcReport> ReadAsync(string? href, bool includeHistory, IProgress<ScanProgress>? progress = null, CancellationToken ct = default);
+    /// <summary>Clears the given modules; returns the ones that refused, with the reason. Needs expert mode.</summary>
+    Task<IReadOnlyList<string>> ClearAsync(IReadOnlyList<string> hrefs, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> ReadFreezeFrameAsync(DtcItem item, CancellationToken ct = default);
+}
+
+public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
+{
+    private readonly IManufacturerService _maker;
+    private readonly IConnectionService _connection;
+    private readonly SessionState _state;
+    private readonly ILogger<ModuleDiagnosticsService>? _log;
+    // modules of the last complete scan, valid for one connection and one maker
+    private (IAddressableTransport Transport, ManufacturerProfile Profile, IReadOnlyList<ModuleDefinition> Modules)? _fitted;
+
+    public ModuleDiagnosticsService(IManufacturerService maker, IConnectionService connection, SessionState state, ILogger<ModuleDiagnosticsService>? log = null)
+    { _maker = maker; _connection = connection; _state = state; _log = log; }
+
+    private (ManufacturerProfile Profile, IAddressableTransport Transport, ModuleDiagnostics Diag) Open()
+    {
+        var profile = _maker.Current;
+        if (profile.UsesDefinitionDatabase) throw new InvalidOperationException(Loc.T("Not available for this manufacturer."));
+        if (_connection.State != ConnectionState.Connected) throw new InvalidOperationException(Loc.T("Not connected"));
+        if (_connection.AddressableTransport is not { } t) throw new InvalidOperationException(Loc.T("Not connected"));
+        if (t is Ddt4All.Comms.DoIp.DoIpClient) throw new NotSupportedException(Loc.F("{0} needs an ELM327-type CAN adapter, not DoIP.", profile.Name));
+        return (profile, t, new ModuleDiagnostics(profile, t, s => _log?.LogDebug("{Message}", s)));
+    }
+
+    public async Task<IReadOnlyList<FoundModule>> ScanAsync(bool allModules, IProgress<ScanProgress>? progress, Action<FoundModule>? onFound, CancellationToken ct)
+    {
+        var (profile, transport, diag) = Open();
+        var modules = allModules ? profile.FullScanModules : profile.Modules.Where(m => m.IsCore).ToArray();
+        _log?.LogInformation("Scanning {Count} {Maker} modules", modules.Count, profile.Name);
+        var found = await diag.ScanAsync(modules, progress, onFound, ct).ConfigureAwait(false);
+        _fitted = (transport, profile, found.Select(f => f.Module).ToArray());
+        return found;
+    }
+
+    public Task<string?> ReadVinAsync(CancellationToken ct = default) => Open().Diag.ReadVinAsync(ct);
+
+    public async Task<ModuleDtcReport> ReadAsync(string? href, bool includeHistory, IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
+    {
+        var (profile, transport, diag) = Open();
+        if (href is not null)
+        {
+            var m = Module(profile, href);
+            var dtcs = await diag.ReadDtcsAsync(m, includeHistory, ct).ConfigureAwait(false);
+            return new ModuleDtcReport(dtcs.Select(d => ToItem(profile, m, d)).ToArray(), 1, []);
+        }
+
+        if (_fitted is not { } f || !ReferenceEquals(f.Transport, transport) || !ReferenceEquals(f.Profile, profile) || f.Modules.Count == 0)
+        {
+            var scan = await ScanAsync(false, progress, null, ct).ConfigureAwait(false);
+            f = (transport, profile, scan.Select(x => x.Module).ToArray());
+        }
+        // Some modules are read even when the scan missed them; their silence is only reported when the car answered at all.
+        var missed = profile.AlwaysReadModules.Where(k => f.Modules.All(m => m.Key != k)).Select(k => profile.FindModule(k)!).ToArray();
+        var modules = f.Modules.Concat(missed).ToArray();
+        var items = new List<DtcItem>();
+        var problems = new List<string>();
+        int read = 0;
+        for (int i = 0; i < modules.Length; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var m = modules[i];
+            progress?.Report(new ScanProgress(i, modules.Length, m.DisplayName, items.Count));
+            try
+            {
+                items.AddRange((await diag.ReadDtcsAsync(m, includeHistory, ct).ConfigureAwait(false)).Select(d => ToItem(profile, m, d)));
+                read++;
+            }
+            catch (CommsException ex) { problems.Add($"{m.DisplayName}: {ex.Message}"); }
+        }
+        progress?.Report(new ScanProgress(modules.Length, modules.Length, "", items.Count));
+        if (read == 0) throw new InvalidOperationException(Loc.T("No module answered. Check the ignition, the adapter and the selected manufacturer."));
+        return new ModuleDtcReport(items, read, problems);
+    }
+
+    public async Task<IReadOnlyList<string>> ClearAsync(IReadOnlyList<string> hrefs, CancellationToken ct = default)
+    {
+        if (!_state.IsExpertMode) throw new InvalidOperationException(Loc.T("Expert mode required"));
+        var (profile, _, diag) = Open();
+        var problems = new List<string>();
+        foreach (var href in hrefs)
+        {
+            var m = Module(profile, href);
+            try
+            {
+                await diag.ClearDtcsAsync(m, ct).ConfigureAwait(false);
+                _log?.LogInformation("Fault memory of {Module} cleared", m.DisplayName);
+            }
+            catch (CommsException ex) { problems.Add($"{m.DisplayName}: {ex.Message}"); _log?.LogWarning("Clearing {Module} failed: {Message}", m.DisplayName, ex.Message); }
+        }
+        return problems;
+    }
+
+    public async Task<IReadOnlyList<string>> ReadFreezeFrameAsync(DtcItem item, CancellationToken ct = default)
+    {
+        if (item.ModuleHref is null || item.Raw is not { } dtc) return [];
+        var (profile, _, diag) = Open();
+        return (await diag.ReadFreezeFrameAsync(Module(profile, item.ModuleHref), dtc, ct).ConfigureAwait(false)).Lines;
+    }
+
+    private static ModuleDefinition Module(ManufacturerProfile profile, string href) =>
+        ManufacturerRegistry.TryGetModule(href, out var p, out var m) && ReferenceEquals(p, profile) ? m
+            : throw new InvalidOperationException(Loc.F("Unknown module '{0}'.", href));
+
+    private static DtcItem ToItem(ManufacturerProfile p, ModuleDefinition m, Dtc d) =>
+        new(p.FormatDtc(d), p.DescribeDtc(d), DiagnosticsService.StatusText(d.Status), (d.Status & 0x01) != 0)
+        { Module = m.DisplayName, ModuleHref = m.Href, Raw = d };
+}
+
+/// <summary>Sends DTC requests of module-table makers to <see cref="IModuleDiagnosticsService"/>; Renault keeps the inner service.</summary>
+public sealed class ManufacturerDiagnosticsService(IDiagnosticsService inner, IManufacturerService maker, IModuleDiagnosticsService modules, IEcuSession session) : IDiagnosticsService
+{
+    public async Task<IReadOnlyList<DtcItem>> ReadDtcsAsync(string? ecu, CancellationToken ct = default) =>
+        maker.UsesModules ? (await modules.ReadAsync(Href(), false, null, ct).ConfigureAwait(false)).Items : await inner.ReadDtcsAsync(ecu, ct).ConfigureAwait(false);
+
+    public async Task ClearDtcsAsync(string? ecu, CancellationToken ct = default)
+    {
+        if (!maker.UsesModules) { await inner.ClearDtcsAsync(ecu, ct).ConfigureAwait(false); return; }
+        var problems = await modules.ClearAsync([Href()], ct).ConfigureAwait(false);
+        if (problems.Count > 0) throw new InvalidOperationException(problems[0]);
+    }
+
+    private string Href() => session.Href ?? throw new InvalidOperationException(Loc.T("No ECU selected"));
+}
+
+/// <summary>Scan service of the selected maker.</summary>
+public sealed class ManufacturerScanService(IScanService inner, IManufacturerService maker, IModuleDiagnosticsService modules, IConnectionService connection) : IScanService
+{
+    /// <summary><see cref="ScanRequest.Project"/> value for "every known module" (null: the common ones).</summary>
+    public const string AllModules = "*";
+
+    public bool CanScan => maker.UsesModules ? connection.State == ConnectionState.Connected && connection.AddressableTransport is not null : inner.CanScan;
+
+    public async Task<IReadOnlyList<FoundEcu>> ScanAsync(ScanRequest request, IProgress<ScanProgress>? progress, Action<FoundEcu>? onFound, CancellationToken ct)
+    {
+        if (!maker.UsesModules) return await inner.ScanAsync(request, progress, onFound, ct).ConfigureAwait(false);
+        var profile = maker.Current;
+        var found = await modules.ScanAsync(request.Project == AllModules, progress, f => onFound?.Invoke(ToFound(profile, f)), ct).ConfigureAwait(false);
+        return found.Select(f => ToFound(profile, f)).ToArray();
+    }
+
+    private static FoundEcu ToFound(ManufacturerProfile profile, FoundModule f)
+    {
+        var ident = string.Join(" · ", profile.IdentItems.Where(i => i.InSummary && f.Ident.ContainsKey(i.Did)).Select(i => f.Ident[i.Did]));
+        var ids = ManufacturerCatalogService.CanIds(f.Module);
+        return new FoundEcu(f.Module.Address, f.Module.Category, "CAN", "", "", "", "", FoundEcuMatch.Exact, f.Module.Href, f.Module.Name, null, f.Module.Bus)
+        { IdentText = ident.Length > 0 ? $"{ident} · {ids}" : ids };
+    }
+}

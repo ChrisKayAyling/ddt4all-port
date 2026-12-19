@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Ddt4All.App.Localization;
 using Ddt4All.App.Models;
 using Ddt4All.App.Services;
+using Ddt4All.App.Services.Real;
 using Ddt4All.Comms.Scanning;
 
 namespace Ddt4All.App.ViewModels;
@@ -29,7 +30,7 @@ public sealed class ScanRow
     public bool IsApproximate => Found.Match == FoundEcuMatch.Approximate;
     public bool IsUnknown => Found.Match == FoundEcuMatch.None;
     public bool CanOpen => Found.HasDefinition;
-    public string Ident => $"diag {Found.DiagVersion} · {Found.Supplier} · {Found.Soft} · {Found.Version}";
+    public string Ident => Found.IdentText ?? $"diag {Found.DiagVersion} · {Found.Supplier} · {Found.Soft} · {Found.Version}";
 }
 
 /// <summary>"Scan" section of the Connect page: probes every ECU address through the connected adapter and lets the user open what was found.</summary>
@@ -46,14 +47,20 @@ public sealed partial class ScanViewModel : ViewModelBase
     private readonly IFilePickerService _picker;
     private readonly INotificationService _toasts;
     private readonly INavigationService _nav;
+    private readonly IManufacturerService? _maker;
+    private readonly IModuleDiagnosticsService? _modules;
     private CancellationTokenSource? _cts;
 
     public ScanViewModel(IScanService scan, IEcuCatalogService catalog, IConnectionService connection, IEcuSession session,
-        IFilePickerService picker, INotificationService toasts, INavigationService nav)
+        IFilePickerService picker, INotificationService toasts, INavigationService nav,
+        IManufacturerService? maker = null, IModuleDiagnosticsService? modules = null)
     {
+        _maker = maker; _modules = modules;
+        if (maker is not null) maker.Changed += () => { _cts?.Cancel(); Dispatcher.UIThread.Post(OnManufacturerChanged); };
         _scan = scan; _catalog = catalog; _connection = connection; _session = session; _picker = picker; _toasts = toasts; _nav = nav;
         ProjectFilters = [new ChoiceItem(AllKey, "All projects")];
         _selectedProject = ProjectFilters[0];
+        if (HasModules) OnManufacturerChanged();
         connection.PropertyChanged += (_, _) => Dispatcher.UIThread.Post(RaiseState);
         catalog.Changed += () => Dispatcher.UIThread.Post(RaiseState);
     }
@@ -76,7 +83,25 @@ public sealed partial class ScanViewModel : ViewModelBase
     public bool ShowHint => !IsScanning && !HasScanned;
     public string Hint => DatabaseMissing ? Loc.T("The ECU database (ecu.zip) was not found. Locate it to enable scanning.")
         : !IsConnected ? Loc.T("Connect to an adapter first, then scan the vehicle for ECUs.")
+        : HasModules ? Loc.T("Asks each control unit for a sign of life and reads its part number. The common modules take a few seconds, all modules longer.")
         : Loc.T("Probes every ECU address of the database and identifies what answers. With a vehicle project selected it is much faster.");
+
+    /// <summary>True for makers with a module table; false for Renault (ecu.zip).</summary>
+    public bool HasModules => _maker is { UsesModules: true };
+    public bool HasDatabase => !HasModules;
+    public string FilterLabel => HasModules ? Loc.T("Modules") : Loc.T("Vehicle project");
+
+    private void OnManufacturerChanged()
+    {
+        Results.Clear(); HasScanned = false; StatusText = ""; Progress = 0; IncludeKLine = false;
+        ProjectFilters = HasModules
+            ? [new ChoiceItem(AllKey, "Common modules"), new ChoiceItem(ManufacturerScanService.AllModules, "All modules (slow)")]
+            : [new ChoiceItem(AllKey, "All projects")];
+        SelectedProject = ProjectFilters[0];
+        foreach (var n in new[] { nameof(HasModules), nameof(HasDatabase), nameof(FilterLabel), nameof(HasResults), nameof(NoResults), nameof(ShowHint) }) OnPropertyChanged(n);
+        RaiseState();
+        if (HasDatabase) _ = RefreshAsync();
+    }
 
     private void RaiseState()
     {
@@ -108,6 +133,7 @@ public sealed partial class ScanViewModel : ViewModelBase
         _cts = new CancellationTokenSource();
         var progress = new Progress<ScanProgress>(p =>
         {
+            if (!IsScanning) return;        // late report: the final text is already there
             Progress = p.Total == 0 ? 0 : 100.0 * p.Completed / p.Total;
             StatusText = p.Completed >= p.Total && p.Total > 0
                 ? Loc.F("Scan finished: {0} ECU(s) found", p.Found)
@@ -117,7 +143,13 @@ public sealed partial class ScanViewModel : ViewModelBase
         {
             var req = new ScanRequest { Project = SelectedProject?.Id is { Length: > 0 } pr ? pr : null, IncludeKLine = IncludeKLine };
             var found = await Task.Run(() => _scan.ScanAsync(req, progress, f => Dispatcher.UIThread.Post(() => { Results.Add(new ScanRow(f, OpenAsync)); OnPropertyChanged(nameof(HasResults)); }), _cts.Token));
-            StatusText = Loc.F("Scan finished: {0} ECU(s) found", found.Count);
+            var done = Loc.F("Scan finished: {0} ECU(s) found", found.Count);
+            if (HasModules && _modules is not null && found.Count > 0)
+            {
+                var vin = await Task.Run(() => _modules.ReadVinAsync(_cts.Token));
+                if (vin is not null) done += $"  ·  VIN {vin}";
+            }
+            StatusText = done;
             Progress = 100;
         }
         catch (OperationCanceledException) { StatusText = Loc.T("Scan cancelled."); }

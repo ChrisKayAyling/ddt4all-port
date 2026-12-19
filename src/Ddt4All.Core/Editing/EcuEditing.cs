@@ -34,7 +34,7 @@ public static class EcuEditing
         var n = new EcuData
         {
             Name = d.Name, Description = d.Description, Comment = d.Comment, BitsCount = d.BitsCount, BytesCount = d.BytesCount,
-            Scaled = d.Scaled, Signed = d.Signed, Byte = d.Byte, Binary = d.Binary, BytesAscii = d.BytesAscii,
+            Scaled = d.Scaled, Signed = d.Signed, Byte = d.Byte, Binary = d.Binary, BytesAscii = d.BytesAscii, VariableLength = d.VariableLength,
             Step = d.Step, Offset = d.Offset, DivideBy = d.DivideBy, Format = d.Format, Unit = d.Unit,
         };
         foreach (var kv in d.Lists) n.AddListItem(kv.Key, kv.Value);

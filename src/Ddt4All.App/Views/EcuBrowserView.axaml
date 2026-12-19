@@ -13,7 +13,7 @@
                 <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding ResultSummary}" VerticalAlignment="Bottom" />
                 <StackPanel Spacing="2">
                     <TextBlock Classes="h1" Text="{loc:Tr 'ECU Browser'}" />
-                    <TextBlock Classes="muted" Text="{loc:Tr 'Search the ECU database by name, address, vehicle or protocol.'}" />
+                    <TextBlock Classes="muted" Text="{Binding Intro}" />
                 </StackPanel>
             </DockPanel>
 
@@ -57,7 +57,7 @@
                         <TextBlock Classes="caption" Text="{loc:Tr 'Name'}" VerticalAlignment="Center" Margin="16 0 0 0" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="1" Classes="caption" Text="{loc:Tr 'Address'}" VerticalAlignment="Center" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="2" Classes="caption" Text="{loc:Tr 'Protocol'}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="3" Classes="caption" Text="{loc:Tr 'Vehicle'}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="3" Classes="caption" Text="{Binding VehicleHeader}" VerticalAlignment="Center" FontWeight="SemiBold" />
                     </Grid>
                     <ProgressBar Grid.Row="1" IsIndeterminate="True" IsVisible="{Binding IsLoading}" Height="2" />
                     <v:EcuListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Background="Transparent" BorderThickness="0" Padding="0">
@@ -104,7 +104,7 @@
                             <TextBlock Grid.Column="1" Text="{Binding Address}" Classes="mono" />
                             <TextBlock Grid.Row="1" Classes="caption" Text="{loc:Tr 'Protocol'}" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Protocol}" />
-                            <TextBlock Grid.Row="2" Classes="caption" Text="{loc:Tr 'Vehicle'}" />
+                            <TextBlock Grid.Row="2" Classes="caption" Text="{Binding $parent[v:EcuBrowserView].((vm:EcuBrowserViewModel)DataContext).VehicleHeader}" />
                             <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap"><Run Text="{Binding VehicleLabel}" /><Run Text="  " /><Run Text="{Binding Project}" Classes="mono" /></TextBlock>
                             <TextBlock Grid.Row="3" Classes="caption" Text="{loc:Tr 'Supplier'}" />
                             <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Supplier}" />
@@ -114,7 +114,7 @@
                             <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding VariantCount}" />
                         </Grid>
                         <StackPanel Spacing="4">
-                            <TextBlock Classes="caption" Text="{loc:Tr 'File'}" />
+                            <TextBlock Classes="caption" Text="{Binding $parent[v:EcuBrowserView].((vm:EcuBrowserViewModel)DataContext).FileHeader}" />
                             <TextBlock Text="{Binding File}" Classes="mono" FontSize="12" TextWrapping="Wrap" />
                         </StackPanel>
                         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="36"

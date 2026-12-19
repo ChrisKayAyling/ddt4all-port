@@ -120,6 +120,7 @@ public static class EcuJsonLoader
                 {
                     if (v.BitsCount is { } bc) d.BitsCount = bc;
                     if (v.BytesAscii is { } ba) d.BytesAscii = ba;
+                    if (v.VariableLength is { } vl) d.VariableLength = vl;
                     if (v.Scaled is { } sc) d.Scaled = sc;
                     if (v.Signed is { } sg) d.Signed = sg;
                     if (v.Byte is { } by) d.Byte = by;

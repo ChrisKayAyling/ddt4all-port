@@ -1,0 +1,136 @@
+# Manufacturers
+
+`src/Ddt4All.Manufacturers` holds everything that differs between car makers; it has no UI dependency.
+
+- `ManufacturerProfile`: name, module table, identification DIDs, DTC mask and format, timeouts, simulator. `ManufacturerRegistry.All` is the list in the sidebar.
+- `ModuleDiagnostics`: scan (3E 00, core modules get a slower second try), identification (22), VIN, faults (19 02), clear (14 FF FF FF, repeated in session 10 03 when refused with 22/33/7E/7F, then 10 01), freeze frames (19 04 / 19 06).
+- `ModuleEcuFactory`: turns a module into an ordinary read-only `EcuFile` + `EcuLayout`, so Screens, Requests, Graphs and the Data Editor work unchanged.
+- `ModuleBus`: one lock per adapter for "address module + send", so pages that poll different modules cannot mix up control units.
+
+In the app, `IManufacturerService` holds the selection. The catalog, scan and diagnostics services are wrapped: for Renault they call the original services, for the others the module layer. Service 14 counts as a write (expert mode) for every maker except Renault, which keeps the behaviour of the Python original.
+
+**To add a maker:** add a `ManufacturerId`, derive from `ManufacturerProfile`, write a simulator, and add the profile to `ManufacturerRegistry.All`.
+
+Nothing below has been tried on a real car by this project.
+
+## VW group
+
+500 kbit/s, 11-bit ids, ISO-TP, frames padded to 8 bytes with 55. Answers come on request + 6A, or request + 8 for the 7Ex units. "Common" modules are in the quick scan.
+
+CAN ids come from the ODIS-derived list [vag-uds-ids](https://github.com/ConnorHowell/vag-uds-ids), compared for part of the modules with [opendbc](https://github.com/commaai/opendbc), [VW_Flash](https://github.com/bri3d/VW_Flash) and the [OVMS](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3) e-Up module. C6 is from OVMS only. The list has names but no two-digit addresses; those follow the usual VCDS numbering and are less certain for the rarer modules.
+
+| Address | Module | Request | Answer | Common |
+|---|---|---|---|---|
+| 01 | Engine electronics | 7E0 | 7E8 | yes |
+| 02 | Transmission electronics | 7E1 | 7E9 | yes |
+| 03 | ABS brakes | 713 | 77D | yes |
+| 05 | Access / start authorisation | 732 | 79C |  |
+| 06 | Seat memory, passenger side | 74D | 7B7 |  |
+| 08 | Climate control | 746 | 7B0 | yes |
+| 09 | Central electronics | 70E | 778 | yes |
+| 0E | Media player 1 | 770 | 7DA |  |
+| 10 | Parking aid / park assist | 70A | 774 | yes |
+| 11 | Engine electronics 2 | 7E2 | 7EA |  |
+| 13 | Adaptive cruise control | 757 | 7C1 |  |
+| 14 | Wheel damper electronics | 772 | 7DC |  |
+| 15 | Airbag | 715 | 77F | yes |
+| 16 | Steering column electronics | 70C | 776 | yes |
+| 17 | Instrument cluster | 714 | 77E | yes |
+| 18 | Auxiliary / parking heater | 76A | 7D4 |  |
+| 19 | CAN gateway | 710 | 77A | yes |
+| 1B | Active steering | 716 | 780 |  |
+| 1C | Position sensing | 750 | 7BA |  |
+| 20 | High beam assist | 730 | 79A |  |
+| 20-2 | High beam assist (alternative id) | 748 | 7B2 |  |
+| 22 | All-wheel drive | 70F | 779 |  |
+| 22-2 | All-wheel drive (alternative id) | 71D | 787 |  |
+| 25 | Immobiliser | 711 | 77B |  |
+| 26 | Electric roof | 72D | 797 |  |
+| 28 | Rear climate control | 71A | 784 |  |
+| 2B | Steering column lock | 731 | 79B |  |
+| 34 | Level control | 755 | 7BF |  |
+| 36 | Seat memory, driver side | 74C | 7B6 |  |
+| 37 | Navigation | 76C | 7D6 |  |
+| 3C | Lane change assist | 74E | 7B8 |  |
+| 42 | Door electronics, driver side | 74A | 7B4 | yes |
+| 44 | Steering assist | 712 | 77C | yes |
+| 46 | Central module, comfort system | 70D | 777 |  |
+| 47 | Sound system | 76F | 7D9 |  |
+| 51 | Electric drive | 7E6 | 7EE |  |
+| 52 | Door electronics, passenger side | 74B | 7B5 | yes |
+| 53 | Parking brake | 752 | 7BC |  |
+| 55 | Headlight range control | 754 | 7BE |  |
+| 56 | Radio | 718 | 782 |  |
+| 57 | TV tuner | 76D | 7D7 |  |
+| 5F | Information electronics | 773 | 7DD | yes |
+| 61 | Battery regulation | 728 | 792 |  |
+| 62 | Door electronics, rear left | 73E | 7A8 |  |
+| 65 | Tyre pressure monitoring | 70B | 775 |  |
+| 69 | Trailer function | 747 | 7B1 |  |
+| 6C | Rear view camera | 769 | 7D3 |  |
+| 6D | Boot lid electronics | 723 | 78D |  |
+| 72 | Door electronics, rear right | 73F | 7A9 |  |
+| 75 | Telematics | 767 | 7D1 |  |
+| 77 | Telephone | 76B | 7D5 |  |
+| 81 | Gear shift control | 753 | 7BD |  |
+| 82 | Head-up display | 71B | 785 |  |
+| 84 | Night vision | 727 | 791 |  |
+| 8B | Adaptive cruise control 2 | 756 | 7C0 |  |
+| 8C | Hybrid / traction battery management | 7E5 | 7ED |  |
+| A5 | Front sensors driver assistance | 74F | 7B9 |  |
+| A9 | Structure-borne sound actuator | 71C | 786 |  |
+| AD | Brake system sensors | 762 | 7CC |  |
+| BD | High-voltage charge management | 765 | 7CF |  |
+| C6 | High-voltage charger | 744 | 7AE |  |
+
+Identification: F187 part number, F189 software version, F191 / F1A3 hardware, F197 system name, F18C serial number, F190 VIN, F19E / F1A2 ASAM/ODX file, F17C FAZIT, F1AA, F1AD engine code, 0600 coding, F186 session. Live data: F400 + OBD PID with the SAE J1979 scaling. A module that does not support a value shows it as an error.
+
+## BMW
+
+500 kbit/s. The tester sends on 6F1 with the module address as first data byte; module xx answers on 6xx with F1 as first byte. Frames are padded with FF. DTC mask 0C (pending + confirmed), FF with "Include history". The airbag (01) is read even when the scan missed it.
+
+| Address | Module |
+|---|---|
+| 00 | JBE / Body (older) |
+| 01 | ACSM - Airbag |
+| 02 | SZL - Steering column |
+| 0D | KAFAS - Camera |
+| 0E | SVT - Servotronic |
+| 10 | ZGW - Central gateway |
+| 12 | DME - Engine |
+| 13 | DME2 - Engine (2nd) |
+| 17 | EKPS - Fuel pump |
+| 18 | EGS - Transmission |
+| 19 | LMV / VTG |
+| 1C | ICM - Chassis mgmt |
+| 20 | RDC - Tyre pressure |
+| 21 | FRR - Radar / ACC |
+| 22 | HSR - Rear steer |
+| 29 | DSC - Stability |
+| 2A | EMF - Parking brake |
+| 2E | PDC / PMA - Park |
+| 30 | EPS - Power steering |
+| 31 | EARSH - Active roll |
+| 35 | TRSVC - Top view |
+| 38 | EDC / VDP - Damping |
+| 3B | GWS - Gear selector |
+| 40 | FEM / BDC - Body |
+| 41 | DDE / Body 2 |
+| 44 | LHM - Lights |
+| 56 | FZD - Roof |
+| 5D | KAFAS 2 |
+| 60 | KOMBI - Instruments |
+| 61 | Telematics |
+| 62 | TCB / ATM - Telematics |
+| 63 | HU - Head unit |
+| 64 | PDC (alt) |
+| 67 | ZBE - iDrive controller |
+| 6D | Seat (driver) |
+| 6E | Seat (passenger) |
+| 71 | AHM - Trailer |
+| 72 | FLA / Lights |
+| 73 | CID - Display |
+| 76 | AMPT - Amplifier |
+| 78 | IHKA - Climate |
+| 7A | PMA |
+| A0 | CID (alt) |

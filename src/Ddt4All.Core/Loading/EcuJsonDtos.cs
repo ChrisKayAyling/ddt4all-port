@@ -71,6 +71,7 @@ internal sealed class DataDto
     [JsonPropertyName("bitscount")] public int? BitsCount { get; set; }
     [JsonPropertyName("bytescount")] public int? BytesCount { get; set; }
     [JsonPropertyName("bytesascii")] public bool? BytesAscii { get; set; }
+    [JsonPropertyName("variablelength")] public bool? VariableLength { get; set; }
     [JsonPropertyName("scaled")] public bool? Scaled { get; set; }
     [JsonPropertyName("signed")] public bool? Signed { get; set; }
     [JsonPropertyName("byte")] public bool? Byte { get; set; }

@@ -12,6 +12,8 @@ public sealed record FoundEcu(
     FoundEcuMatch Match, string? Href, string? EcuName, string? Group,
     EcuAddress BusAddress)
 {
+    /// <summary>Identification line for display; null: built from the autoident fields.</summary>
+    public string? IdentText { get; init; }
     public bool HasDefinition => Match != FoundEcuMatch.None && Href is not null;
 }
 

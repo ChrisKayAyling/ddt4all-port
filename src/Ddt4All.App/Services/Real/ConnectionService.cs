@@ -7,6 +7,7 @@ using Ddt4All.Comms.DoIp;
 using Ddt4All.Comms.Elm;
 using Ddt4All.Comms.Serial;
 using Ddt4All.Core.Abstractions;
+using Ddt4All.Manufacturers;
 using Microsoft.Extensions.Logging;
 
 namespace Ddt4All.App.Services.Real;
@@ -21,11 +22,12 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
     private readonly IEcuCatalogService _catalog;
     private readonly ILogger<ConnectionService>? _log;
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly IManufacturerService? _maker;
     private SimulatedVehicle? _sim;
 
-    public ConnectionService(ISettingsService settings, IEcuCatalogService catalog, ILogger<ConnectionService>? log = null)
+    public ConnectionService(ISettingsService settings, IEcuCatalogService catalog, ILogger<ConnectionService>? log = null, IManufacturerService? maker = null)
     {
-        _settings = settings; _catalog = catalog; _log = log;
+        _settings = settings; _catalog = catalog; _log = log; _maker = maker;
         _statusText = Loc.T("Disconnected");
     }
 
@@ -84,8 +86,13 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
 
     private async Task ConnectSimulationAsync(CancellationToken ct)
     {
-        try { await _catalog.LoadAsync(ct).ConfigureAwait(false); } catch (Exception ex) when (ex is not OperationCanceledException) { _log?.LogDebug(ex, "Simulator without ECU database"); }
-        var sim = await Task.Run(() => SimulatedVehicle.Create(_catalog.Database, CanAddressing.Default), ct).ConfigureAwait(false);
+        SimulatedVehicle sim;
+        if (_maker?.Current.CreateSimulatedBus() is { } bus) sim = SimulatedVehicle.Create(bus);
+        else
+        {
+            try { await _catalog.LoadAsync(ct).ConfigureAwait(false); } catch (Exception ex) when (ex is not OperationCanceledException) { _log?.LogDebug(ex, "Simulator without ECU database"); }
+            sim = await Task.Run(() => SimulatedVehicle.Create(_catalog.Database, CanAddressing.Default), ct).ConfigureAwait(false);
+        }
         _sim = sim;
         var elm = await ElmTransport.ConnectAsync(sim.Host, BuildOptions(null, ElmProfiles.Elm327, null), ct).ConfigureAwait(false);
         AddressableTransport = elm;
@@ -195,6 +202,13 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
         }
         if (!Ddt4All.Comms.Hex.TryParse(new string(c.Where(Uri.IsHexDigit).ToArray()), out var payload) || payload.Length == 0)
             throw new FormatException(Loc.T("Invalid hex payload (expected whole bytes, e.g. 22 F1 90)"));
+        if (_maker is { UsesModules: true })
+        {
+            // Scans and fault reads move the adapter between modules, so address the open one explicitly.
+            var bus = ModuleBus.For(t);
+            var module = bus.Selected ?? throw new InvalidOperationException(Loc.T("No ECU addressed. Open an ECU first (ECU Browser or Scan)."));
+            return FormatResponse(await bus.Bind(module).RequestAsync(payload, ct).ConfigureAwait(false));
+        }
         if (t.CurrentEcu is null)
             throw new InvalidOperationException(Loc.T("No ECU addressed. Open an ECU first (ECU Browser or Scan)."));
         var rsp = await t.RequestAsync(payload, ct).ConfigureAwait(false);

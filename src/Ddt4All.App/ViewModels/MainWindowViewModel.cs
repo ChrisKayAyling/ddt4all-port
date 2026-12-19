@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Ddt4All.App.Localization;
 using Ddt4All.App.Models;
 using Ddt4All.App.Services;
+using Ddt4All.Manufacturers;
 
 namespace Ddt4All.App.ViewModels;
 
@@ -14,10 +15,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase, INavigationServ
     private readonly IDialogService _dialogs;
     private readonly ISettingsService _settings;
     private readonly INotificationService _notifications;
+    private readonly IManufacturerService _manufacturer;
+    private readonly IEcuSession? _ecuSession;
 
     public MainWindowViewModel(Func<PageId, PageViewModel> pageFactory, IConnectionService connection, SessionState session,
-        INotificationService notifications, IDialogService dialogs, ISettingsService settings)
+        INotificationService notifications, IDialogService dialogs, ISettingsService settings, IManufacturerService manufacturer, IEcuSession? ecuSession = null)
     {
+        _manufacturer = manufacturer; _ecuSession = ecuSession;
         _pageFactory = pageFactory; _dialogs = dialogs; _settings = settings; _notifications = notifications;
         Connection = connection; Session = session; Notifications = notifications;
         _isNavExpanded = settings.Current.NavExpanded;
@@ -54,6 +58,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, INavigationServ
             if (e.PropertyName == nameof(SessionState.IsExpertMode)) OnPropertyChanged(nameof(ExpertText));
         };
 
+        UpdateNavigation();
         NavigateTo(PageId.Dashboard);
     }
 
@@ -65,6 +70,45 @@ public sealed partial class MainWindowViewModel : ViewModelBase, INavigationServ
 
     [ObservableProperty] private PageViewModel? _currentPage;
     [ObservableProperty] private bool _isNavExpanded;
+
+    public IReadOnlyList<ManufacturerProfile> Manufacturers => _manufacturer.All;
+    /// <summary>Two-way bound to the selector in the navigation rail.</summary>
+    public ManufacturerProfile SelectedManufacturer
+    {
+        get => _manufacturer.Current;
+        set { if (value is not null && !ReferenceEquals(value, _manufacturer.Current)) _ = SwitchManufacturerAsync(value); }
+    }
+
+    /// <summary>
+    /// Switches the car maker: closes the open ECU, and drops the connection when it is the simulator (which plays a car of the old maker).
+    /// A real adapter stays connected.
+    /// </summary>
+    public async Task SwitchManufacturerAsync(ManufacturerProfile maker)
+    {
+        if (ReferenceEquals(maker, _manufacturer.Current)) return;
+        _ecuSession?.Close();
+        _manufacturer.Set(maker);
+        UpdateNavigation();
+        OnPropertyChanged(nameof(SelectedManufacturer));
+        if (Connection.Adapter?.Endpoint != "simulator")
+        {
+            // Forget the module the adapter was pointed at, so nothing can be sent to it under the new maker.
+            try { if (Connection.AddressableTransport is { } t) await t.CloseProtocolAsync(); }
+            catch (Exception ex) { _notifications.Warning(Loc.F("Switched to {0}", maker.Name), ex.Message); }
+            return;
+        }
+        try { await Connection.DisconnectAsync(); }
+        catch (Exception ex) { _notifications.Error(Loc.T("Disconnect"), ex.Message); return; }
+        _notifications.Info(Loc.F("Switched to {0}", maker.Name), Loc.T("Connect again to start the simulator for this manufacturer."));
+    }
+
+    /// <summary>The plugins are Renault tools.</summary>
+    private void UpdateNavigation()
+    {
+        var plugins = MainItems.First(i => i.Id == PageId.Plugins);
+        plugins.IsVisible = !_manufacturer.UsesModules;
+        if (_manufacturer.UsesModules && CurrentPage?.Id == PageId.Plugins) NavigateTo(PageId.Dashboard);
+    }
 
     public string AppTitle => "DDT4All";
     public string WindowTitle => CurrentPage is null ? "DDT4All" : $"{CurrentPage.Title} - DDT4All";
