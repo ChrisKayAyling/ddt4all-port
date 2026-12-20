@@ -23,6 +23,7 @@ public sealed class ModuleDiagnostics
     private readonly ManufacturerProfile _profile;
     private readonly ModuleBus _bus;
     private readonly Action<string>? _log;
+    private readonly List<string> _skippedBuses = [];
 
     public ModuleDiagnostics(ManufacturerProfile profile, IAddressableTransport transport, Action<string>? log = null)
     {
@@ -31,9 +32,13 @@ public sealed class ModuleDiagnostics
 
     // ------------------------------------------------------------------ scan
 
+    /// <summary>Buses the last scan could not look at, with the reason; empty when everything was scanned.</summary>
+    public IReadOnlyList<string> SkippedBuses => _skippedBuses;
+
     /// <summary>
-    /// Asks every module for tester present; any answer, also a refusal, means it is fitted. Core modules that stayed silent get a
+    /// Sends every module the maker's <see cref="ManufacturerProfile.ProbeRequest"/>; any answer, also a refusal, means it is fitted. Core modules that stayed silent get a
     /// second, slower try (the airbag behind a gateway can need it).
+    /// Buses are scanned one after the other; one that is out of reach is skipped and named in <see cref="SkippedBuses"/>.
     /// </summary>
     /// <param name="older">Also look for units from before UDS. Null: when one of the maker's <see cref="ManufacturerProfile.ExpectedModules"/> stayed silent.</param>
     public async Task<IReadOnlyList<FoundModule>> ScanAsync(IReadOnlyList<ModuleDefinition> modules, IProgress<ScanProgress>? progress = null,
@@ -42,6 +47,8 @@ public sealed class ModuleDiagnostics
         var found = new List<FoundModule>();
         var silent = new List<ModuleDefinition>();
         int done = 0, total = modules.Count, leadingErrors = 0;
+        bool anyOnBus = false;
+        _skippedBuses.Clear();
         progress?.Report(new ScanProgress(0, total, "", 0));
 
         async Task ProbeAsync(ModuleDefinition m, int timeoutMs, bool collectSilent)
@@ -53,13 +60,14 @@ public sealed class ModuleDiagnostics
             catch (ElmErrorException ex)
             {
                 _log?.Invoke($"{m.DisplayName}: {ex.Message}");
-                if (found.Count == 0 && ++leadingErrors >= MaxLeadingErrors) throw;
+                if (!anyOnBus && ++leadingErrors >= MaxLeadingErrors) throw;
             }
             if (present)
             {
                 var ident = await ReadIdentAsync(m, summaryOnly: true, ct).ConfigureAwait(false);
                 if (m.HasGenericName && ident.TryGetValue(0xF197, out var own)) m = m with { Name = own };
                 var f = new FoundModule(m, ident);
+                anyOnBus = true;
                 found.Add(f);
                 onFound?.Invoke(f);
             }
@@ -68,11 +76,36 @@ public sealed class ModuleDiagnostics
             progress?.Report(new ScanProgress(done, total, m.DisplayName, found.Count));
         }
 
-        foreach (var m in modules) await ProbeAsync(m, _profile.ScanTimeoutMs, true).ConfigureAwait(false);
-        total += silent.Count;
-        foreach (var m in silent.ToArray()) await ProbeAsync(m, _profile.RetryTimeoutMs, false).ConfigureAwait(false);
-
         bool Has(string? key) => key is not null && found.Any(f => f.Module.Key == key || f.Module.SameAs == key);
+
+        var buses = modules.GroupBy(m => m.Bus.Speed).Select(g => g.ToArray()).ToArray();
+        CommsException? busError = null;
+        foreach (var bus in buses)
+        {
+            int expected = done + bus.Length, others = total - expected;
+            silent.Clear();
+            leadingErrors = 0; anyOnBus = false;
+            try
+            {
+                // the same unit can be listed on two buses: the second one is left out when the first answered
+                foreach (var m in bus)
+                    if (Has(m.SameAs ?? m.Key)) done++;
+                    else await ProbeAsync(m, _profile.ScanTimeoutMs, true).ConfigureAwait(false);
+                var retry = silent.ToArray();
+                total += retry.Length; expected += retry.Length;
+                foreach (var m in retry) await ProbeAsync(m, _profile.RetryTimeoutMs, false).ConfigureAwait(false);
+            }
+            catch (CommsException ex) when (buses.Length > 1 && ex is ElmErrorException or BusUnavailableException)
+            {
+                var name = bus[0].Bus.Speed == CanSpeed.Kbps125 ? "MS-CAN" : "HS-CAN";
+                _log?.Invoke($"{name} skipped: {ex.Message}");
+                _skippedBuses.Add($"{name}: {ex.Message}");
+                busError ??= ex;
+                done = expected; total = expected + others;
+            }
+        }
+        if (found.Count == 0 && busError is ElmErrorException) throw busError;
+
         if (older ?? _profile.ExpectedModules.Any(k => !Has(k)))
         {
             total += _profile.OlderModules.Count;
@@ -108,7 +141,7 @@ public sealed class ModuleDiagnostics
         }
         try
         {
-            var r = await SendAsync(m, m.IsKwp ? [0x1A, 0x9B] : [0x3E, 0x00], ct, timeoutMs).ConfigureAwait(false);
+            var r = await SendAsync(m, m.IsKwp ? [0x1A, 0x9B] : [.. _profile.ProbeRequest], ct, timeoutMs).ConfigureAwait(false);
             return r.Length > 0;
         }
         catch (EcuTimeoutException) { return false; }

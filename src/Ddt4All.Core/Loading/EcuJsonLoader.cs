@@ -121,6 +121,9 @@ public static class EcuJsonLoader
                     if (v.BitsCount is { } bc) d.BitsCount = bc;
                     if (v.BytesAscii is { } ba) d.BytesAscii = ba;
                     if (v.MeasuringValue is { } mv) d.MeasuringValue = mv;
+                    if (v.Signal is { } sig)
+                        d.Signal = new Codec.BitSignal(sig.Bit, sig.Length, sig.Signed, sig.Swapped, sig.Mul ?? 1, sig.Div is null or 0 ? 1 : sig.Div.Value, sig.Add ?? 0,
+                            sig.Min, sig.Max, sig.NullMin, sig.NullMax, sig.Flag);
                     if (v.VariableLength is { } vl) d.VariableLength = vl;
                     if (v.Scaled is { } sc) d.Scaled = sc;
                     if (v.Signed is { } sg) d.Signed = sg;

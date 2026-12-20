@@ -1,10 +1,11 @@
 using Ddt4All.Comms;
 using Ddt4All.Comms.Diagnostics;
 using Ddt4All.Comms.Simulation;
+using Ddt4All.Core.Codec;
 
 namespace Ddt4All.Manufacturers;
 
-public enum ManufacturerId { Renault, Vag, Bmw }
+public enum ManufacturerId { Renault, Vag, Bmw, Ford }
 
 /// <summary>One control unit a manufacturer's cars may have, and how to reach it.</summary>
 /// <param name="Manufacturer">The car maker.</param>
@@ -35,11 +36,14 @@ public enum IdentFormat { Ascii, Hex }
 /// <summary>An identification record read with service 22.</summary>
 public sealed record IdentItem(ushort Did, string Name, IdentFormat Format = IdentFormat.Ascii, bool InSummary = false, int MaxLength = 64);
 
-/// <summary>A numeric value read with service 22: <c>raw * Step / DivideBy + Offset</c>, raw being big-endian and, unless <c>Signed</c>, unsigned. <c>At</c> is its first byte in the record.</summary>
-public sealed record LiveValue(ushort Did, string Name, string Unit, int Bytes, double Step = 1, double Offset = 0, double DivideBy = 1, string Format = "0", int At = 0, bool Signed = false)
+/// <summary>A numeric value read with service 22: <c>raw * Step / DivideBy + Offset</c>, raw being big-endian and, unless <c>Signed</c>, unsigned. <c>At</c> is its first byte in the record. With <c>Service</c> 01 it is a standard OBD value and <c>Did</c> its PID.</summary>
+public sealed record LiveValue(ushort Did, string Name, string Unit, int Bytes, double Step = 1, double Offset = 0, double DivideBy = 1, string Format = "0", int At = 0, bool Signed = false, byte Service = 0x22)
 {
     public double Scale(uint raw) => raw * Step / DivideBy + Offset;
 }
+
+/// <summary>A value of the vehicle model the user chose, read with service 22. <c>Signal</c> counts its bits from the first byte after the DID.</summary>
+public sealed record ModelSignal(ushort Did, string Name, string Group, string Unit, BitSignal Signal, IReadOnlyDictionary<long, string> Texts);
 
 /// <summary>
 /// Everything that differs between car makers. Renault keeps using the ecu.zip definition database
@@ -58,6 +62,8 @@ public abstract class ManufacturerProfile
     public virtual bool UsesDefinitionDatabase => false;
 
     public virtual IReadOnlyList<ModuleDefinition> Modules => [];
+    /// <summary>The modules of a quick scan (default: the commonly fitted ones).</summary>
+    public virtual IReadOnlyList<ModuleDefinition> QuickScanModules => Modules.Where(m => m.IsCore).ToArray();
     /// <summary>Every module worth probing in a full scan (default: all known ones).</summary>
     public virtual IReadOnlyList<ModuleDefinition> FullScanModules => Modules;
     /// <summary>Addresses of units from before UDS, tried after the normal scan.</summary>
@@ -75,6 +81,15 @@ public abstract class ManufacturerProfile
     /// <summary>Status mask that also returns inactive history (equal to <see cref="DtcMask"/> when there is no such option).</summary>
     public virtual byte HistoryDtcMask => DtcMask;
     public bool HasHistoryOption => HistoryDtcMask != DtcMask;
+
+    /// <summary>Any answer to this request, also a refusal, proves that a module is there.</summary>
+    public virtual IReadOnlyList<byte> ProbeRequest { get; } = [0x3E, 0x00];
+    /// <summary>Live values are read with service 01 (standard OBD), so that has to work without expert mode. It can only read.</summary>
+    public virtual bool UsesObdRequests => false;
+    /// <summary>Some modules sit on a second CAN bus that not every adapter reaches, see <see cref="MsCanAccess"/>.</summary>
+    public virtual bool HasMsCan => false;
+    /// <summary>Extra values of a module that depend on the vehicle model.</summary>
+    public virtual IReadOnlyList<ModelSignal> SignalsFor(ModuleDefinition m) => [];
 
     /// <summary>Adapter timeout for the first scan pass, and for the second look at core modules.</summary>
     public virtual int ScanTimeoutMs => 200;
@@ -111,7 +126,7 @@ public sealed class RenaultProfile : ManufacturerProfile
 
 public static class ManufacturerRegistry
 {
-    public static IReadOnlyList<ManufacturerProfile> All { get; } = [new RenaultProfile(), new Vag.VagProfile(), new Bmw.BmwProfile()];
+    public static IReadOnlyList<ManufacturerProfile> All { get; } = [new RenaultProfile(), new Vag.VagProfile(), new Bmw.BmwProfile(), new Ford.FordProfile()];
     public static ManufacturerProfile Default => All[0];
 
     public static ManufacturerProfile Get(ManufacturerId id) => All.First(p => p.Id == id);
@@ -120,7 +135,7 @@ public static class ManufacturerRegistry
 
     internal static string Prefix(ManufacturerId id) => id.ToString().ToLowerInvariant() + ":";
 
-    /// <summary>Resolves "vag:01" / "bmw:12"; false for ecu.zip names.</summary>
+    /// <summary>Resolves "vag:01" / "bmw:12" / "ford:7E0"; false for ecu.zip names.</summary>
     public static bool TryGetModule(string? href, out ManufacturerProfile profile, out ModuleDefinition module)
     {
         profile = Default; module = null!;

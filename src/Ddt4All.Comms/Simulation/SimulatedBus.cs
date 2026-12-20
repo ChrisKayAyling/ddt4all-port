@@ -39,6 +39,9 @@ public sealed class SimulatedBus
     /// <summary>CAN speed of the virtual bus in kbit/s. An adapter configured for another speed gets "CAN ERROR".</summary>
     public int SpeedKbps { get; set; } = 500;
 
+    /// <summary>The car's second CAN bus (Ford MS-CAN, 125 kbit/s on pins 3/11). An adapter set to 125 kbit/s is connected to it instead of this one.</summary>
+    public SimulatedBus? MsCan { get; set; }
+
     public IReadOnlyList<ISimulatedEcu> Ecus { get { lock (_lock) return _ecus.ToArray(); } }
 
     public SimulatedBus Add(ISimulatedEcu ecu) { lock (_lock) _ecus.Add(ecu); return this; }

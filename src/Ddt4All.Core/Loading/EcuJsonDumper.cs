@@ -122,6 +122,21 @@ public static partial class EcuJsonDumper
         if (d.BytesAscii) w.WriteBoolean("bytesascii", true);
         if (d.VariableLength) w.WriteBoolean("variablelength", true);     // extensions of this port, never set for ecu.zip data
         if (d.MeasuringValue) w.WriteBoolean("measuringvalue", true);
+        if (d.Signal is { } s)
+        {
+            void Opt(string key, double? v) { if (v is { } x) w.WriteNumber(key, x); }
+            w.WriteStartObject("signal");
+            w.WriteNumber("bit", s.BitIndex);
+            w.WriteNumber("length", s.Length);
+            if (s.Signed) w.WriteBoolean("signed", true);
+            if (s.ByteSwapped) w.WriteBoolean("swapped", true);
+            if (s.Flag) w.WriteBoolean("flag", true);
+            if (s.Mul != 1) w.WriteNumber("mul", s.Mul);
+            if (s.Div != 1) w.WriteNumber("div", s.Div);
+            if (s.Add != 0) w.WriteNumber("add", s.Add);
+            Opt("min", s.Min); Opt("max", s.Max); Opt("nullmin", s.NullMin); Opt("nullmax", s.NullMax);
+            w.WriteEndObject();
+        }
         if (d.Step != 1) w.WriteNumber("step", d.Step);
         if (d.Offset != 0) w.WriteNumber("offset", d.Offset);
         if (d.DivideBy != 1) w.WriteNumber("divideby", d.DivideBy);

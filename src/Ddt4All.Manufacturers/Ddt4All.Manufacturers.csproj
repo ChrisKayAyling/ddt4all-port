@@ -15,6 +15,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\*.json" LogicalName="Ddt4All.Manufacturers.Data.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Ford\Definitions\Coding\*.json" LogicalName="Ddt4All.Manufacturers.Ford.Coding.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Ford\Definitions\Pids\*.json" LogicalName="Ddt4All.Manufacturers.Ford.Pids.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Ford\Definitions\Service\*.json" LogicalName="Ddt4All.Manufacturers.Ford.Service.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Ddt4All.Manufacturers.Tests" />
   </ItemGroup>
 

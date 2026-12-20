@@ -73,7 +73,7 @@ public sealed class SimulatedElm : IAsyncDisposable
     }
 
     private readonly SimulatedBus _bus;
-    public SimulatedBus Bus => Options.BusSelector?.Invoke(_protocol) ?? _bus;
+    public SimulatedBus Bus => Options.BusSelector?.Invoke(_protocol) ?? (_protocol == 'B' && _userSpeed == 125 ? _bus.MsCan : null) ?? _bus;
     public SimulatedElmOptions Options { get; }
 
     /// <summary>Every command line received (upper-cased, as typed), for test assertions.</summary>

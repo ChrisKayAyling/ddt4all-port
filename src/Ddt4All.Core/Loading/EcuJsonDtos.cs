@@ -72,6 +72,7 @@ internal sealed class DataDto
     [JsonPropertyName("bytescount")] public int? BytesCount { get; set; }
     [JsonPropertyName("bytesascii")] public bool? BytesAscii { get; set; }
     [JsonPropertyName("measuringvalue")] public bool? MeasuringValue { get; set; }
+    [JsonPropertyName("signal")] public SignalDto? Signal { get; set; }
     [JsonPropertyName("variablelength")] public bool? VariableLength { get; set; }
     [JsonPropertyName("scaled")] public bool? Scaled { get; set; }
     [JsonPropertyName("signed")] public bool? Signed { get; set; }
@@ -85,6 +86,22 @@ internal sealed class DataDto
     [JsonPropertyName("comment")] public string? Comment { get; set; }
     [JsonPropertyName("description")] public string? Description { get; set; }
     [JsonPropertyName("lists")] public Dictionary<string, string>? Lists { get; set; }
+}
+
+internal sealed class SignalDto
+{
+    [JsonPropertyName("bit")] public int Bit { get; set; }
+    [JsonPropertyName("length")] public int Length { get; set; }
+    [JsonPropertyName("signed")] public bool Signed { get; set; }
+    [JsonPropertyName("swapped")] public bool Swapped { get; set; }
+    [JsonPropertyName("flag")] public bool Flag { get; set; }
+    [JsonPropertyName("mul")] public double? Mul { get; set; }
+    [JsonPropertyName("div")] public double? Div { get; set; }
+    [JsonPropertyName("add")] public double? Add { get; set; }
+    [JsonPropertyName("min")] public double? Min { get; set; }
+    [JsonPropertyName("max")] public double? Max { get; set; }
+    [JsonPropertyName("nullmin")] public double? NullMin { get; set; }
+    [JsonPropertyName("nullmax")] public double? NullMax { get; set; }
 }
 
 // db.json / layout DTOs are in their own files; one shared source-generated context.

@@ -43,6 +43,11 @@ public sealed class EcuData : INamed
     /// When <see cref="Unit"/> is set, only values in that unit count as numbers. Only used by generated definitions; kept in JSON files as "measuringvalue".
     /// </summary>
     public bool MeasuringValue { get; set; }
+    /// <summary>
+    /// Set: the value is read as this signal says, with bit positions counted from the item's first byte; width, step and offset of this object are not used.
+    /// <see cref="Lists"/> still gives texts for raw values. Read only, and only used by generated definitions (Ford); kept in JSON files as "signal".
+    /// </summary>
+    public BitSignal? Signal { get; set; }
     /// <summary>Scale step.</summary>
     public double Step { get; set; } = 1.0;
     /// <summary>Scale offset.</summary>
@@ -120,6 +125,12 @@ public sealed class EcuData : INamed
             return p >= 0 && p + 3 <= frame.Length && KwpMeasuringValue.TryDecode(frame[p], frame[p + 1], frame[p + 2], out value, out var unit)
                    && (Unit.Length == 0 || unit == Unit);
         }
+        if (Signal is { } s)
+        {
+            if (!SignalData(frame, item, out var data) || !s.TryGetRaw(data, out var bits) || s.Scale(bits) is not { } sv) return false;
+            value = sv;
+            return true;
+        }
         if (BytesAscii || VariableLength || BitsCount > 64 || !TryGetRaw(frame, item, ecuOrder, out ulong raw)) return false;
         double dv = ScaleInput(raw);
         if (!Scaled) { value = dv; return true; }
@@ -143,6 +154,7 @@ public sealed class EcuData : INamed
             int p = item.FirstByte - 1;
             return p < 0 || p + 3 > frame.Length ? null : KwpMeasuringValue.Format(frame[p], frame[p + 1], frame[p + 2]);
         }
+        if (Signal is not null) return GetSignalText(Signal, frame, item);
         int len = RawByteLength;
         if (len <= 0) return null;
         Span<byte> buf = len <= 256 ? stackalloc byte[len] : new byte[len];
@@ -167,6 +179,24 @@ public sealed class EcuData : INamed
         if (DivideBy == 0) return null;
         double dv = fits ? ScaleInput(raw) : BigNumber(buf);
         return FormatNumber((dv * Step + Offset) / DivideBy);
+    }
+
+    private static bool SignalData(ReadOnlySpan<byte> frame, DataItem item, out ReadOnlySpan<byte> data)
+    {
+        int start = item.FirstByte - 1;
+        bool ok = start >= 0 && start < frame.Length;
+        data = ok ? frame[start..] : default;
+        return ok;
+    }
+
+    /// <summary>Null only when the frame is too short; "n/a" when the control unit itself says it has no value.</summary>
+    private string? GetSignalText(BitSignal s, ReadOnlySpan<byte> frame, DataItem item)
+    {
+        if (!SignalData(frame, item, out var data) || !s.TryGetRaw(data, out var raw)) return null;
+        if (!s.Flag && Lists.TryGetValue(raw, out var text)) return text;
+        if (s.Scale(raw) is not { } v) return "n/a";
+        if (s.Flag && Lists.TryGetValue(v != 0 ? 1 : 0, out text)) return text;
+        return BitSignal.FormatNumber(v);
     }
 
     private string? GetVariableLengthValue(ReadOnlySpan<byte> frame, DataItem item)
@@ -219,6 +249,7 @@ public sealed class EcuData : INamed
     /// </summary>
     public bool TrySetValue(Span<byte> frame, DataItem item, ByteOrder ecuOrder, ReadOnlySpan<char> value, out string? error)
     {
+        if (Signal is not null) { error = "This value can only be read"; return false; }
         error = null;
         bool little = item.IsLittleEndian(ecuOrder);
         int len = RawByteLength;

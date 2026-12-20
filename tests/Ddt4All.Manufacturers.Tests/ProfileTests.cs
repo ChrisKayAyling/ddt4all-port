@@ -68,7 +68,7 @@ public class ProfileTests
     [Fact]
     public void Hrefs_resolve_to_their_module()
     {
-        foreach (var m in Vag.Modules.Concat(Bmw.Modules))
+        foreach (var m in Vag.Modules.Concat(Bmw.Modules).Concat(ManufacturerRegistry.Get(ManufacturerId.Ford).FullScanModules))
         {
             Assert.True(ManufacturerRegistry.TryGetModule(m.Href, out var p, out var found));
             Assert.Equal(m.Manufacturer, p.Id);
@@ -111,7 +111,7 @@ public class ProfileTests
     [Fact]
     public void Generated_definitions_only_read()
     {
-        byte[] readOnly = [0x10, 0x19, 0x22, 0x3E];
+        byte[] readOnly = [0x01, 0x10, 0x19, 0x22, 0x3E];
         foreach (var p in ManufacturerRegistry.All.Where(p => !p.UsesDefinitionDatabase))
             foreach (var m in p.Modules)
             {
