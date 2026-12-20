@@ -1,13 +1,19 @@
-**VW / Audi / Skoda / Seat: clearing on older units, fault descriptions, and live graphs beyond the engine.**
+**New: Ford next to Renault, VW group and BMW.** Pick Ford at the top of the sidebar.
 
-- **Clearing faults on older units** (KWP2000, such as engine and ABS of the Passat B6 and B7) is now possible. As for all units it needs expert mode and a confirmation that names the modules, and the faults are read again afterwards.
-- **Fault descriptions**: 8,584 generic codes, 528 VW P1xxx codes and 161 common five-digit VW numbers, for example "00283: Wheel speed sensor, front left (G47)". The kind of fault (open circuit, implausible signal and so on) is shown as well where the unit reports it.
-- **Live data and graphs for more modules**: open the ABS module, go to Graphs and pick "wheel" to plot all four wheel speeds. Newer cars also get values for climate control, instrument cluster, gateway (battery), steering, gearbox and all-wheel drive. Older units offer their measuring blocks 001-125 on the Screens and Graphs pages.
+**Ford has only been tested on the built-in simulator, never on a real car or adapter. That includes coding and clearing faults.** Read first, and check an option against your car before you write it.
 
-**Clearing, the texts and the new live values are untested on a real car**; they have only been run against a simulator. Write down or photograph the faults before you clear them.
+- **Scan, VIN, fault codes and clearing** for modules on both Ford CAN buses (HS-CAN and MS-CAN).
+- **Live data and graphs**: standard engine values on every car, and extra values for 28 Ford and Lincoln model ranges. Choose the model on the Connect page, or look it up online from the VIN (it is sent only after you confirm).
+- **Coding**: change module options by name, open, save and compare as-built files, or write raw values. Writing needs expert mode and a confirmation, saves a backup first and reads the value back.
+- **Service**: battery monitoring reset (reported by the community, not verified) and module restarts, with a preview that sends nothing. You can add your own procedures.
+- **Capture**: record what another program, such as your own FORScan, asks your adapter, and turn it into a procedure.
+
+Adapters for MS-CAN: OBDLink EX works automatically with its own profile. For a vLinker FS choose "Switched by the adapter" on the Connect page. With an ELM327 that has an HS/MS switch, the app tells you when to move it. Other adapters reach only the modules on HS-CAN.
 
 Limits:
 
-- VW's complete text database is not public, so many codes of the body and comfort modules still have no description. You can add your own, see the README. Sources and licences: docs/THIRD-PARTY.md.
-- Measuring blocks of older units report value and unit but not what the value means. Only the ABS wheel speeds (block 001) have names, in the usual order; check it once by turning a single wheel.
-- Some newer models scale the wheel speeds differently. Compare with the speedometer.
+- No security access, programming or DoIP for Ford. Modules that ask for security access refuse the write.
+- Option names of modules other than SYNC can be approximate, because their layout is inferred from the source.
+- The new Ford pages are in English only for now.
+
+Guide and file formats: docs/FORD.md. Sources and licences: docs/THIRD-PARTY.md.

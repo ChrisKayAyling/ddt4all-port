@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <Authors>CK Unified Diag contributors</Authors>
     <InvariantGlobalization>false</InvariantGlobalization>
     <ServerGarbageCollector>false</ServerGarbageCollector>
