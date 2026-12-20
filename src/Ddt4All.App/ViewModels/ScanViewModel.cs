@@ -142,13 +142,14 @@ public sealed partial class ScanViewModel : ViewModelBase
         try
         {
             var req = new ScanRequest { Project = SelectedProject?.Id is { Length: > 0 } pr ? pr : null, IncludeKLine = IncludeKLine };
-            var found = await Task.Run(() => _scan.ScanAsync(req, progress, f => Dispatcher.UIThread.Post(() => { Results.Add(new ScanRow(f, OpenAsync)); OnPropertyChanged(nameof(HasResults)); }), _cts.Token));
+            var found = await Task.Run(() => _scan.ScanAsync(req, progress, f => Dispatcher.UIThread.Post(() => { Results.Add(new ScanRow(f, OpenAsync)); OnPropertyChanged(nameof(HasResults)); OnPropertyChanged(nameof(NoResults)); }), _cts.Token));
             var done = Loc.F("Scan finished: {0} ECU(s) found", found.Count);
             if (HasModules && _modules is not null && found.Count > 0)
             {
                 var vin = await Task.Run(() => _modules.ReadVinAsync(_cts.Token));
                 if (vin is not null) done += $"  ·  VIN {vin}";
             }
+            if (HasModules && _modules is { SkippedBuses.Count: > 0 }) done += "  ·  " + Loc.F("Not scanned: {0}", string.Join("; ", _modules.SkippedBuses));
             StatusText = done;
             Progress = 100;
         }

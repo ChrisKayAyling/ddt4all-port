@@ -2,6 +2,7 @@ using Ddt4All.App.Localization;
 using Ddt4All.App.Services.Fakes;
 using Ddt4All.App.Services.Real;
 using Ddt4All.App.ViewModels;
+using Ddt4All.App.ViewModels.Ford;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -64,7 +65,7 @@ public static class AppHost
         s.AddSingleton<IEcuCatalogService>(sp => new ManufacturerCatalogService(
             o.Catalog ?? new EcuCatalogService(settings, sp.GetRequiredService<ILoggerFactory>().CreateLogger<EcuCatalogService>()), sp.GetRequiredService<IManufacturerService>()));
         s.AddSingleton<IConnectionService>(sp => o.Connection ?? new ConnectionService(settings, sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger<ConnectionService>(),
-            sp.GetRequiredService<IManufacturerService>()));
+            sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IDialogService>()));
         s.AddSingleton<IEcuSession>(sp => o.EcuSession ?? new Real.EcuSession(sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<IConnectionService>(),
             sp.GetRequiredService<SessionState>(), settings, sp.GetRequiredService<ILoggerFactory>().CreateLogger<Real.EcuSession>(), sp.GetRequiredService<IManufacturerService>()));
         s.AddSingleton<IModuleDiagnosticsService>(sp => new ModuleDiagnosticsService(sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IConnectionService>(),
@@ -77,6 +78,12 @@ public static class AppHost
         s.AddSingleton<IScanService>(sp => o.Scan ?? new ManufacturerScanService(new EcuScanService(sp.GetRequiredService<IEcuCatalogService>(), sp.GetRequiredService<IConnectionService>(),
             log: sp.GetRequiredService<ILoggerFactory>().CreateLogger<EcuScanService>()),
             sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IModuleDiagnosticsService>(), sp.GetRequiredService<IConnectionService>()));
+
+        s.AddSingleton(sp => new FordService(settings, sp.GetRequiredService<IManufacturerService>(), sp.GetRequiredService<IConnectionService>(), sp.GetRequiredService<IModuleDiagnosticsService>(),
+            sp.GetRequiredService<IEcuSession>(), o.SettingsPath is { } own ? Path.GetDirectoryName(Path.GetFullPath(own)) : null, o.SettingsPath is { } own2 ? Path.GetDirectoryName(Path.GetFullPath(own2)) : null,
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger<FordService>()));
+        s.AddSingleton(sp => new FordPageServices(sp.GetRequiredService<FordService>(), sp.GetRequiredService<IConnectionService>(), sp.GetRequiredService<SessionState>(),
+            sp.GetRequiredService<IDialogService>(), sp.GetRequiredService<IFilePickerService>(), sp.GetRequiredService<INotificationService>()));
 
         s.AddSingleton<IEcuContext>(sp => o.EcuContext ?? EcuSessionContext.Attach(new EcuContext(sp.GetRequiredService<IConnectionService>(), sp.GetRequiredService<SessionState>()), sp.GetRequiredService<IEcuSession>()));
 
@@ -99,7 +106,7 @@ public static class AppHost
         {
             PageId.Dashboard => new DashboardViewModel(G<IConnectionService>(), G<ISettingsService>(), G<INotificationService>(), nav, Log<DashboardViewModel>(),
                 new ScanViewModel(G<IScanService>(), G<IEcuCatalogService>(), G<IConnectionService>(), G<IEcuSession>(), G<IFilePickerService>(), G<INotificationService>(), nav,
-                    G<IManufacturerService>(), G<IModuleDiagnosticsService>())),
+                    G<IManufacturerService>(), G<IModuleDiagnosticsService>()), new FordVehicleViewModel(G<FordPageServices>())),
             PageId.EcuBrowser => new EcuBrowserViewModel(G<IEcuCatalogService>(), nav, G<INotificationService>(), G<SessionState>(), G<ISettingsService>(), Log<EcuBrowserViewModel>(), G<IEcuSession>(), G<IFilePickerService>(), G<IManufacturerService>()),
             PageId.Screens => new Ddt4All.App.ViewModels.Screens.ScreensViewModel(G<SessionState>(), G<Ddt4All.App.ViewModels.Screens.IScreenSession>(), G<INotificationService>(), G<IDialogService>(), G<IFilePickerService>(), nav),
             PageId.Requests => new RequestsViewModel(G<IEcuContext>(), G<IConnectionService>(), G<SessionState>(), G<INotificationService>(), G<IDialogService>(), G<IFilePickerService>()),
@@ -111,6 +118,9 @@ public static class AppHost
             PageId.Plugins => Ddt4All.App.ViewModels.Plugins.PluginsViewModel.Create(G<IEcuCatalogService>(), G<ISettingsService>(), G<IConnectionService>(), G<SessionState>(), G<INotificationService>()),
             PageId.Adaptations => new AdaptationsViewModel(G<IEcuSession>(), G<SessionState>(), G<INotificationService>(), G<IDialogService>()),
             PageId.Graphs => new Ddt4All.App.ViewModels.Graphs.GraphsViewModel(G<Ddt4All.App.ViewModels.Screens.IScreenSession>(), G<INotificationService>(), G<IFilePickerService>()),
+            PageId.FordCoding => new FordCodingViewModel(G<FordPageServices>()),
+            PageId.FordService => new FordServiceViewModel(G<FordPageServices>()),
+            PageId.FordCapture => new FordCaptureViewModel(G<FordPageServices>(), G<ISettingsService>()),
             PageId.Logs => new LogViewModel(G<ILogStore>()),
             PageId.Settings => new SettingsViewModel(G<ISettingsService>(), G<IThemeService>(), G<IFilePickerService>(), G<IDialogService>(), G<INotificationService>()),
             PageId.About => new AboutViewModel(),

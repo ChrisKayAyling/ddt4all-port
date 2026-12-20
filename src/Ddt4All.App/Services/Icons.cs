@@ -37,6 +37,9 @@ public static class Icons
     public static Geometry Delete => G(nameof(Delete), "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z");
     public static Geometry Play => G(nameof(Play), "M8 5v14l11-7z");
     public static Geometry Stop => G(nameof(Stop), "M6 6h12v12H6z");
+    public static Geometry Record => G(nameof(Record), "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z");
+    public static Geometry Save => G(nameof(Save), "M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z");
+    public static Geometry Wrench => G(nameof(Wrench), "M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z");
     public static Geometry Copy => G(nameof(Copy), "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z");
     public static Geometry ChevronLeft => G(nameof(ChevronLeft), "M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z");
     public static Geometry ChevronRight => G(nameof(ChevronRight), "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z");

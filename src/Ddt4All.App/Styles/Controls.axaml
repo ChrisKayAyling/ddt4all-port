@@ -23,6 +23,11 @@
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="Padding" Value="8 2" />
     </Style>
+    <Style Selector="Border.pill.ok"><Setter Property="Background" Value="{DynamicResource SuccessSoftBrush}" /></Style>
+    <Style Selector="Border.pill.warn, Border.banner"><Setter Property="Background" Value="{DynamicResource WarningSoftBrush}" /></Style>
+    <Style Selector="Border.pill.bad, Border.banner.bad"><Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" /></Style>
+    <Style Selector="Border.pill.info"><Setter Property="Background" Value="{DynamicResource InfoSoftBrush}" /></Style>
+    <Style Selector="Border.banner"><Setter Property="CornerRadius" Value="8" /><Setter Property="Padding" Value="12 10" /></Style>
     <Style Selector="Border.statuspill"><Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" /></Style>
     <Style Selector="Border.statuspill.active"><Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" /></Style>
     <Style Selector="Path.icon, PathIcon.icon"><Setter Property="Width" Value="18" /><Setter Property="Height" Value="18" /></Style>

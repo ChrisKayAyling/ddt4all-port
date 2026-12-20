@@ -102,8 +102,8 @@ public sealed partial class GraphsViewModel : PageViewModel
             foreach (var r in ecu.Requests)
             {
                 var sent = r.GetSentBytesTemplate();
-                // Live-data reads only: KWP 21 / UDS 22, no inputs.
-                if (sent.Length == 0 || (sent[0] != 0x21 && sent[0] != 0x22) || r.SendItems.Count > 0) continue;
+                // Live-data reads only: OBD 01, KWP 21, UDS 22, no inputs.
+                if (sent.Length == 0 || sent[0] is not (0x01 or 0x21 or 0x22) || r.SendItems.Count > 0) continue;
                 foreach (var item in r.ReceiveItems)
                 {
                     var data = item.Data ?? ecu.GetData(item.Name);

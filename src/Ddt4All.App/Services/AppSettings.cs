@@ -10,13 +10,14 @@ public sealed class AppSettings
     public string Accent { get; set; } = "blue";
     public string LogLevel { get; set; } = "Information";
 
-    /// <summary>Car maker the app works for: renault | vag | bmw (unknown values fall back to renault).</summary>
+    /// <summary>Car maker the app works for: renault | vag | bmw | ford| vag | bmw (unknown values fall back to renault).</summary>
     public string Manufacturer { get; set; } = "renault";
 
     public string? EcuZipPath { get; set; }
     public string? EcuDirectory { get; set; }
     public string? GraphicsDirectory { get; set; }
 
+    public FordSettings Ford { get; set; } = new();
     public SerialDefaults Serial { get; set; } = new();
     public ConnectionSettings Connection { get; set; } = new();
 
@@ -32,6 +33,17 @@ public sealed class AppSettings
 
     public bool NavExpanded { get; set; } = true;
     public WindowSettings Window { get; set; } = new();
+}
+
+/// <summary>Options that only matter for Ford.</summary>
+public sealed class FordSettings
+{
+    /// <summary>How the adapter reaches MS-CAN: off | manual | automatic; null = by adapter type.</summary>
+    public string? MsCan { get; set; }
+    /// <summary>Id of the vehicle model whose values are offered; null = standard OBD values only.</summary>
+    public string? Model { get; set; }
+    public int? ModelYear { get; set; }
+    public bool IncludeExperimental { get; set; }
 }
 
 public sealed class SerialDefaults

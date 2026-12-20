@@ -23,10 +23,13 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
     private readonly ILogger<ConnectionService>? _log;
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly IManufacturerService? _maker;
+    private readonly IDialogService? _dialogs;
+    private string? _profileId;
     private SimulatedVehicle? _sim;
 
-    public ConnectionService(ISettingsService settings, IEcuCatalogService catalog, ILogger<ConnectionService>? log = null, IManufacturerService? maker = null)
+    public ConnectionService(ISettingsService settings, IEcuCatalogService catalog, ILogger<ConnectionService>? log = null, IManufacturerService? maker = null, IDialogService? dialogs = null)
     {
+        _dialogs = dialogs;
         _settings = settings; _catalog = catalog; _log = log; _maker = maker;
         _statusText = Loc.T("Disconnected");
     }
@@ -63,6 +66,8 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
                 if (r.Simulation) await ConnectSimulationAsync(cts.Token).ConfigureAwait(false);
                 else if (r.Profile.Id == "doip") await ConnectDoIpAsync(r, cts.Token).ConfigureAwait(false);
                 else await ConnectElmAsync(r, cts.Token).ConfigureAwait(false);
+                _profileId = r.Profile.Id;
+                ApplyBusAccess();
                 State = ConnectionState.Connected;
                 StatusText = Loc.T("Connected");
                 _log?.LogInformation("Connected to {Endpoint} ({Adapter})", Adapter?.Endpoint, Adapter?.Name);
@@ -82,6 +87,31 @@ public sealed partial class ConnectionService : ObservableObject, IConnectionSer
             }
         }
         finally { _lifecycle.Release(); }
+    }
+
+    /// <summary>The setting for "by adapter type": only the OBDLink EX is known to change the pins by itself under its own profile.</summary>
+    internal static MsCanAccess DefaultBusAccess(string? profileId) => profileId == "obdlink_ex" ? MsCanAccess.Automatic : MsCanAccess.None;
+
+    internal static MsCanAccess ResolveBusAccess(string? setting, string? profileId) => setting switch
+    {
+        "off" => MsCanAccess.None, "manual" => MsCanAccess.Manual, "automatic" => MsCanAccess.Automatic, _ => DefaultBusAccess(profileId),
+    };
+
+    /// <summary>Tells the module bus how the second CAN bus of a Ford can be reached. Also called when the setting changes while connected.</summary>
+    public void ApplyBusAccess()
+    {
+        if (AddressableTransport is not { } t) return;
+        var bus = ModuleBus.For(t);
+        bus.MsCan = _sim is not null ? MsCanAccess.Automatic : ResolveBusAccess(_settings.Current.Ford.MsCan, _profileId);
+        bus.AskForSwitch = AskForSwitchAsync;
+    }
+
+    private async Task<bool> AskForSwitchAsync(bool toMsCan, CancellationToken ct)
+    {
+        if (_dialogs is null) return false;
+        var name = toMsCan ? "MS-CAN" : "HS-CAN";
+        return await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => _dialogs.ConfirmAsync(Loc.F("Set the adapter to {0}", name),
+            Loc.F("The next module is on {0}. Move the switch on the adapter to {0}, then continue.", name), Loc.T("Done"), Loc.T("Skip"))).ConfigureAwait(false);
     }
 
     /// <summary>Tests: simulate another car than the maker's usual one.</summary>

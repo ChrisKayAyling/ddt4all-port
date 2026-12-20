@@ -45,7 +45,7 @@ public sealed partial class AdaptationsViewModel : PageViewModel
     private static readonly string[] ResetWords = ["reset", "raz", "reinit", "re-init", "re init", "initialis", "init ", "clear", "efface", "erase", "delete", "remise"];
     private static readonly string[] LearnWords = ["adapt", "learn", "apprentis", "self-learn", "selflearn", "correction", "corrections", "trim", "calibrat", "drift"];
     // Services that only read or manage the session; never a reset: 10 session, 11 ECU reset, 14 clear DTC, 17/18/19 DTC read, 1A/21/22/23 reads, 27 security, 3E tester present.
-    private static readonly byte[] NonResetServices = [0x10, 0x11, 0x14, 0x17, 0x18, 0x19, 0x1A, 0x21, 0x22, 0x23, 0x27, 0x3E, 0x3C];
+    private static readonly byte[] NonResetServices = [0x01, 0x10, 0x11, 0x14, 0x17, 0x18, 0x19, 0x1A, 0x21, 0x22, 0x23, 0x27, 0x3E, 0x3C];
 
     public AdaptationsViewModel(IEcuSession ecu, SessionState state, INotificationService toasts, IDialogService dialogs)
     {

@@ -11,7 +11,7 @@ In the app, `IManufacturerService` holds the selection. The catalog, scan and di
 
 **To add a maker:** add a `ManufacturerId`, derive from `ManufacturerProfile`, write a simulator, and add the profile to `ManufacturerRegistry.All`.
 
-Tried on a real car so far: finding and reading the units of a 2010 VW Passat, older ones over TP2.0 included. Everything else has only been run against the simulators.
+Tried on a real car so far: finding and reading the units of a 2010 VW Passat, older ones over TP2.0 included. Everything else has only been run against the simulators. Ford has only been run against its simulator.
 
 The sources and licences of texts and live values are in [THIRD-PARTY.md](THIRD-PARTY.md).
 
@@ -153,3 +153,36 @@ Identification: F187 part number, F189 software version, F191 / F1A3 hardware, F
 | 78 | IHKA - Climate |
 | 7A | PMA |
 | A0 | CID (alt) |
+
+## Ford
+
+How to use it, limits and file formats: [FORD.md](FORD.md). Code: `src/Ddt4All.Manufacturers/Ford`.
+
+11-bit ids, answers on request + 8, frames padded to 8 bytes. A module sits on HS-CAN (500 kbit/s) or MS-CAN (125 kbit/s) depending on model and year, so each has a second entry for the other bus (`726-HS`). `ModuleBus` changes the bus according to `MsCanAccess`; a bus that can't be reached raises `BusUnavailableException`, and the scan reports it as not scanned. Modules are probed with `22 F1 90`. `ModuleSession` gives a job of several requests exclusive access to one module.
+
+"Common" modules are in the quick scan, on both buses. The full scan covers 700-7E7 on both.
+
+| Request | Module | Usual bus | Common |
+|---|---|---|---|
+| 7E0 | PCM - Engine / powertrain | HS-CAN | yes |
+| 7E1 | TCM - Transmission | HS-CAN | yes |
+| 760 | ABS - Brakes and stability | HS-CAN | yes |
+| 703 | AWD - All-wheel drive | HS-CAN | yes |
+| 7D2 | GFM - Gateway / front module | HS-CAN | yes |
+| 726 | BCM - Body control | MS-CAN |  |
+| 720 | IPC - Instrument cluster | MS-CAN |  |
+| 7D0 | APIM - SYNC | MS-CAN |  |
+| 706 | IPMA - Front camera | HS-CAN |  |
+| 714 | HSWM - Heated steering wheel | HS-CAN |  |
+| 724 | SCCM - Steering column | HS-CAN |  |
+| 727 | ACM - Audio | HS-CAN |  |
+| 730 | PSCM - Power steering | HS-CAN |  |
+| 733 | HVAC - Climate | HS-CAN |  |
+| 736 | PAM - Parking aid | HS-CAN |  |
+| 737 | RCM - Airbag | HS-CAN |  |
+| 754 | TCU - Telematics | HS-CAN |  |
+| 783 | DSP - Amplifier | HS-CAN |  |
+| 7A7 | FCIM - Front controls | HS-CAN |  |
+| 7B1 | IPMB - Camera processing | HS-CAN |  |
+| 7C5 | SECM - Steering effort | HS-CAN |  |
+| 7D5 | DACMC - Digital audio | HS-CAN |  |

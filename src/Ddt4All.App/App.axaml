@@ -8,6 +8,8 @@
              xmlns:views_graphs="using:Ddt4All.App.Views.Graphs"
              xmlns:vmp="using:Ddt4All.App.ViewModels.Plugins"
              xmlns:views_plugins="using:Ddt4All.App.Views.Plugins"
+             xmlns:vmf="using:Ddt4All.App.ViewModels.Ford"
+             xmlns:views_ford="using:Ddt4All.App.Views.Ford"
              x:Class="Ddt4All.App.App"
              RequestedThemeVariant="Default">
 
@@ -30,6 +32,9 @@
         <DataTemplate DataType="vm:SnifferViewModel"><views:SnifferView /></DataTemplate>
         <DataTemplate DataType="vm:AdaptationsViewModel"><views:AdaptationsView /></DataTemplate>
         <DataTemplate DataType="vmg:GraphsViewModel"><views_graphs:GraphsView /></DataTemplate>
+        <DataTemplate DataType="vmf:FordCodingViewModel"><views_ford:FordCodingView /></DataTemplate>
+        <DataTemplate DataType="vmf:FordServiceViewModel"><views_ford:FordServiceView /></DataTemplate>
+        <DataTemplate DataType="vmf:FordCaptureViewModel"><views_ford:FordCaptureView /></DataTemplate>
         <DataTemplate DataType="vm:LogViewModel"><views:LogView /></DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
         <DataTemplate DataType="vm:AboutViewModel"><views:AboutView /></DataTemplate>

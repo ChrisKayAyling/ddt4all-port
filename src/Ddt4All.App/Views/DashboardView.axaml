@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Ddt4All.App.ViewModels"
              xmlns:m="using:Ddt4All.App.Models"
+             xmlns:live="using:Ddt4All.Manufacturers.Ford.Live"
              xmlns:svc="using:Ddt4All.App.Services"
              xmlns:loc="using:Ddt4All.App.Localization"
              x:Class="Ddt4All.App.Views.DashboardView"
@@ -14,7 +15,8 @@
             </StackPanel>
 
             <!-- connection form -->
-            <Border Grid.Row="1" Grid.Column="0" Classes="card">
+            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="16">
+            <Border Classes="card">
                 <StackPanel Spacing="16" IsEnabled="{Binding CanEdit}">
                     <TextBlock Classes="h2" Text="{loc:Tr 'Adapter'}" />
 
@@ -65,6 +67,49 @@
                     <ToggleSwitch IsChecked="{Binding Simulation}" OnContent="{loc:Tr 'Simulation mode (no hardware)'}" OffContent="{loc:Tr 'Simulation mode (no hardware)'}" />
                 </StackPanel>
             </Border>
+
+            <!-- Ford: second bus, vehicle model, VIN -->
+            <Border Classes="card" DataContext="{Binding Ford}" IsVisible="{Binding IsVisible, FallbackValue=False}">
+                <StackPanel Spacing="14">
+                    <TextBlock Classes="h2" Text="{loc:Tr 'Ford vehicle'}" />
+                    <StackPanel>
+                        <TextBlock Classes="label" Text="{loc:Tr 'MS-CAN access'}" />
+                        <ComboBox ItemsSource="{Binding AccessChoices}" SelectedItem="{Binding SelectedAccess}" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:ChoiceItem"><TextBlock Text="{Binding Title}" /></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="caption" Margin="0 6 0 0" TextWrapping="Wrap" Text="{Binding AccessHint}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,16,120">
+                        <StackPanel>
+                            <TextBlock Classes="label" Text="{loc:Tr 'Vehicle model (adds its own live values)'}" />
+                            <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="live:PidSet">
+                                        <Panel>
+                                            <TextBlock Text="{Binding}" IsVisible="{Binding Name, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                            <TextBlock Text="{loc:Tr 'Standard OBD values only'}" IsVisible="{Binding Name, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                        </Panel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Classes="label" Text="{loc:Tr 'Model year'}" />
+                            <ComboBox ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+                    <CheckBox IsChecked="{Binding IncludeExperimental}" Content="{loc:Tr 'Also offer unverified values'}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ModelCredit}" IsVisible="{Binding ModelCredit, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasVin}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="mono" Text="{Binding Vin}" />
+                            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding VehicleText}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding LookUpCommand}" Content="{loc:Tr 'Look up online...'}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            </StackPanel>
 
             <!-- status + actions -->
             <StackPanel Grid.Row="1" Grid.Column="2" Spacing="16">

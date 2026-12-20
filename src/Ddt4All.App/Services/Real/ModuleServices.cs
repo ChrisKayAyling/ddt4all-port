@@ -11,11 +11,19 @@ namespace Ddt4All.App.Services.Real;
 /// <summary>Faults of several modules, plus the modules that could not be read.</summary>
 public sealed record ModuleDtcReport(IReadOnlyList<DtcItem> Items, int ModulesRead, IReadOnlyList<string> Problems);
 
-/// <summary>Whole-car functions of the makers with a module table (VAG, BMW). All of them throw when not connected.</summary>
+/// <summary>Whole-car functions of the makers with a module table (VAG, BMW, Ford). All of them throw when not connected.</summary>
 public interface IModuleDiagnosticsService
 {
     Task<IReadOnlyList<FoundModule>> ScanAsync(bool allModules, IProgress<ScanProgress>? progress, Action<FoundModule>? onFound, CancellationToken ct);
     Task<string?> ReadVinAsync(CancellationToken ct = default);
+    /// <summary>Modules of the last complete scan of this connection; empty before one.</summary>
+    IReadOnlyList<ModuleDefinition> Fitted { get; }
+    /// <summary>The VIN read last over this connection.</summary>
+    string? LastVin { get; }
+    /// <summary>Buses the last scan could not look at, with the reason.</summary>
+    IReadOnlyList<string> SkippedBuses { get; }
+    /// <summary>Raised (any thread) when <see cref="Fitted"/> or <see cref="LastVin"/> changed.</summary>
+    event Action? FittedChanged;
     /// <summary>Reads the open module, or with <paramref name="href"/> null every fitted module (scanning first when there was no scan yet).</summary>
     Task<ModuleDtcReport> ReadAsync(string? href, bool includeHistory, IProgress<ScanProgress>? progress = null, CancellationToken ct = default);
     /// <summary>Clears the given modules; returns the ones that refused, with the reason. Needs expert mode.</summary>
@@ -33,7 +41,17 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
     private (IAddressableTransport Transport, ManufacturerProfile Profile, IReadOnlyList<ModuleDefinition> Modules)? _fitted;
 
     public ModuleDiagnosticsService(IManufacturerService maker, IConnectionService connection, SessionState state, ILogger<ModuleDiagnosticsService>? log = null)
-    { _maker = maker; _connection = connection; _state = state; _log = log; }
+    {
+        _maker = maker; _connection = connection; _state = state; _log = log;
+        connection.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IConnectionService.State)) FittedChanged?.Invoke(); };
+    }
+
+    public event Action? FittedChanged;
+    private (IAddressableTransport Transport, ManufacturerProfile Profile, string Vin)? _vin;
+    private bool IsCurrent(IAddressableTransport t, ManufacturerProfile p) => ReferenceEquals(t, _connection.AddressableTransport) && ReferenceEquals(p, _maker.Current);
+    public IReadOnlyList<ModuleDefinition> Fitted => _fitted is { } f && IsCurrent(f.Transport, f.Profile) ? f.Modules : [];
+    public string? LastVin => _vin is { } v && IsCurrent(v.Transport, v.Profile) ? v.Vin : null;
+    public IReadOnlyList<string> SkippedBuses { get; private set; } = [];
 
     private (ManufacturerProfile Profile, IAddressableTransport Transport, ModuleDiagnostics Diag) Open()
     {
@@ -48,16 +66,25 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
     public async Task<IReadOnlyList<FoundModule>> ScanAsync(bool allModules, IProgress<ScanProgress>? progress, Action<FoundModule>? onFound, CancellationToken ct)
     {
         var (profile, transport, diag) = Open();
-        var modules = allModules ? profile.FullScanModules : profile.Modules.Where(m => m.IsCore).ToArray();
+        var modules = allModules ? profile.FullScanModules : profile.QuickScanModules;
         _log?.LogInformation("Scanning {Count} {Maker} modules", modules.Count, profile.Name);
         var found = await diag.ScanAsync(modules, progress, onFound, ct, older: allModules ? true : null).ConfigureAwait(false);
         foreach (var f in found) _log?.LogInformation("Found {Module} ({Address}): {Ident}", f.Module.DisplayName, ManufacturerCatalogService.CanIds(f.Module), string.Join(", ", f.Ident.Values));
         _log?.LogInformation("Scan finished: {Count} modules", found.Count);
+        SkippedBuses = diag.SkippedBuses;
         _fitted = (transport, profile, found.Select(f => f.Module).ToArray());
+        FittedChanged?.Invoke();
         return found;
     }
 
-    public Task<string?> ReadVinAsync(CancellationToken ct = default) => Open().Diag.ReadVinAsync(ct);
+    public async Task<string?> ReadVinAsync(CancellationToken ct = default)
+    {
+        var (profile, transport, diag) = Open();
+        var vin = await diag.ReadVinAsync(ct).ConfigureAwait(false);
+        _vin = vin is null ? null : (transport, profile, vin);
+        FittedChanged?.Invoke();
+        return vin;
+    }
 
     public async Task<ModuleDtcReport> ReadAsync(string? href, bool includeHistory, IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
     {
@@ -80,16 +107,19 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         var items = new List<DtcItem>();
         var problems = new List<string>();
         int read = 0;
+        CanSpeed? skipped = null;       // the user did not move the switch of the adapter: ask once, not per module
         for (int i = 0; i < modules.Length; i++)
         {
             ct.ThrowIfCancellationRequested();
             var m = modules[i];
             progress?.Report(new ScanProgress(i, modules.Length, m.DisplayName, items.Count));
+            if (m.Bus.Speed == skipped) continue;
             try
             {
                 items.AddRange((await diag.ReadDtcsAsync(m, includeHistory, ct).ConfigureAwait(false)).Select(d => ToItem(profile, m, d)));
                 read++;
             }
+            catch (BusUnavailableException ex) { skipped = ex.Speed; problems.Add(ex.Message); }
             catch (CommsException ex) { problems.Add($"{m.DisplayName}: {ex.Message}"); }
         }
         progress?.Report(new ScanProgress(modules.Length, modules.Length, "", items.Count));
@@ -102,14 +132,17 @@ public sealed class ModuleDiagnosticsService : IModuleDiagnosticsService
         if (!_state.IsExpertMode) throw new InvalidOperationException(Loc.T("Expert mode required"));
         var (profile, _, diag) = Open();
         var problems = new List<string>();
+        BusUnavailableException? skipped = null;
         foreach (var href in hrefs)
         {
             var m = Module(profile, href);
+            if (skipped is not null && m.Bus.Speed == skipped.Speed) { problems.Add($"{m.DisplayName}: {skipped.Message}"); continue; }
             try
             {
                 await diag.ClearDtcsAsync(m, ct).ConfigureAwait(false);
                 _log?.LogInformation("Fault memory of {Module} cleared", m.DisplayName);
             }
+            catch (BusUnavailableException ex) { skipped = ex; problems.Add($"{m.DisplayName}: {ex.Message}"); }
             catch (CommsException ex) { problems.Add($"{m.DisplayName}: {ex.Message}"); _log?.LogWarning("Clearing {Module} failed: {Message}", m.DisplayName, ex.Message); }
         }
         return problems;
@@ -170,7 +203,7 @@ public sealed class ManufacturerScanService(IScanService inner, IManufacturerSer
     {
         var ident = string.Join(" · ", profile.IdentItems.Where(i => i.InSummary && f.Ident.ContainsKey(i.Did)).Select(i => f.Ident[i.Did]));
         var ids = ManufacturerCatalogService.CanIds(f.Module);
-        return new FoundEcu(f.Module.Address, f.Module.Category, f.Module.Bus.Protocol == EcuProtocol.VwTp20 ? "TP2.0" : f.Module.IsKwp ? "KWP2000" : "CAN", "", "", "", "", FoundEcuMatch.Exact, f.Module.Href, f.Module.Name, null, f.Module.Bus)
+        return new FoundEcu(f.Module.Address, f.Module.Category, f.Module.Bus.Protocol == EcuProtocol.VwTp20 ? "TP2.0" : f.Module.IsKwp ? "KWP2000" : profile.HasMsCan && f.Module.Bus.Speed == CanSpeed.Kbps125 ? "MS-CAN" : profile.HasMsCan ? "HS-CAN" : "CAN", "", "", "", "", FoundEcuMatch.Exact, f.Module.Href, f.Module.Name, null, f.Module.Bus)
         { IdentText = ident.Length > 0 ? $"{ident} · {ids}" : ids };
     }
 }

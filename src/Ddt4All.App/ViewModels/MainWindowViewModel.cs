@@ -107,7 +107,27 @@ public sealed partial class MainWindowViewModel : ViewModelBase, INavigationServ
     {
         var plugins = MainItems.First(i => i.Id == PageId.Plugins);
         plugins.IsVisible = !_manufacturer.UsesModules;
+        UpdateFordPages();
         if (_manufacturer.UsesModules && CurrentPage?.Id == PageId.Plugins) NavigateTo(PageId.Dashboard);
+    }
+
+    private static readonly PageId[] FordPages = [PageId.FordCoding, PageId.FordService, PageId.FordCapture];
+
+    /// <summary>Coding, service functions and capturing exist for Ford only.</summary>
+    private void UpdateFordPages()
+    {
+        bool ford = _manufacturer.Current.Id == ManufacturerId.Ford, shown = MainItems.Any(i => i.Id == FordPages[0]);
+        if (ford == shown) return;
+        if (ford)
+        {
+            int at = MainItems.IndexOf(MainItems.First(i => i.Id == PageId.Dtcs)) + 1;
+            MainItems.Insert(at, new(PageId.FordCoding, "Coding", Icons.Edit, NavigateTo));
+            MainItems.Insert(at + 1, new(PageId.FordService, "Service", Icons.Wrench, NavigateTo));
+            MainItems.Insert(at + 2, new(PageId.FordCapture, "Capture", Icons.Record, NavigateTo));
+            return;
+        }
+        foreach (var i in MainItems.Where(i => FordPages.Contains(i.Id)).ToArray()) MainItems.Remove(i);
+        if (CurrentPage is { } p && FordPages.Contains(p.Id)) NavigateTo(PageId.Dashboard);
     }
 
     public string AppTitle => "CK Unified Diag";

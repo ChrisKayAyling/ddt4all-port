@@ -17,5 +17,8 @@ public sealed partial class SessionState : ObservableObject
     /// </summary>
     public bool ClearNeedsExpertMode { get; set; }
 
-    public bool IsSafeRequest(byte serviceId) => Array.IndexOf(SafeServices, serviceId) >= 0 && !(serviceId == 0x14 && ClearNeedsExpertMode);
+    /// <summary>Service 01 (current OBD values) only reads; it is allowed for makers whose engine values use it.</summary>
+    public bool AllowObdRequests { get; set; }
+
+    public bool IsSafeRequest(byte serviceId) => (Array.IndexOf(SafeServices, serviceId) >= 0 || serviceId == 0x01 && AllowObdRequests) && !(serviceId == 0x14 && ClearNeedsExpertMode);
 }

@@ -26,7 +26,7 @@ public sealed class EcuSession : ObservableObject, IEcuSession
     private EcuAddress? _addressOverride;
     private IAddressableTransport? _lastTransport;
     private readonly IManufacturerService? _maker;
-    private ModuleDefinition? _module;          // set when the open ECU is a module of VAG / BMW, null for ecu.zip ECUs
+    private ModuleDefinition? _module;          // set when the open ECU is a module of a module-based maker, null for ecu.zip ECUs
     private (IAddressableTransport Adapter, EcuAddress Address, IAddressableTransport View)? _bound;
 
     public EcuSession(IEcuCatalogService catalog, IConnectionService connection, SessionState state, ISettingsService settings, ILogger<EcuSession>? log = null,
@@ -115,7 +115,8 @@ public sealed class EcuSession : ObservableObject, IEcuSession
         if (ManufacturerRegistry.TryGetModule(href, out _, out var m)) return m;
         if (_maker is not { UsesModules: true } || ecu.Protocol != CoreProtocol.Can) return null;
         return _maker.Current.Modules.Concat(_maker.Current.FullScanModules).Concat(_maker.Current.OlderModules).FirstOrDefault(x =>
-            string.Equals(x.Bus.TxHex, ecu.SendId, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Bus.RxHex, ecu.RecvId, StringComparison.OrdinalIgnoreCase));
+            string.Equals(x.Bus.TxHex, ecu.SendId, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Bus.RxHex, ecu.RecvId, StringComparison.OrdinalIgnoreCase)
+            && (x.Bus.Speed == CanSpeed.Kbps125) == (ecu.BaudRate == 125000));
     }
 
     /// <summary>Raw terminal requests follow the open module.</summary>

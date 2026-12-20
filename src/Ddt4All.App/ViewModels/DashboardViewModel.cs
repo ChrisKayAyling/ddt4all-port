@@ -20,8 +20,9 @@ public sealed partial class DashboardViewModel : PageViewModel
     private bool _loading = true;
 
     public DashboardViewModel(IConnectionService connection, ISettingsService settings, INotificationService toasts,
-        INavigationService nav, ILogger<DashboardViewModel>? log = null, ScanViewModel? scan = null)
+        INavigationService nav, ILogger<DashboardViewModel>? log = null, ScanViewModel? scan = null, Ford.FordVehicleViewModel? ford = null)
     {
+        Ford = ford;
         Scan = scan;
         _connection = connection; _settings = settings; _toasts = toasts; _nav = nav; _log = log;
         var c = settings.Current.Connection;
@@ -46,6 +47,9 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     /// <summary>ECU auto-scan section (null in tests that do not need it).</summary>
     public ScanViewModel? Scan { get; }
+
+    /// <summary>Ford options (null in tests that do not need them); shown only when Ford is the selected maker.</summary>
+    public Ford.FordVehicleViewModel? Ford { get; }
 
     public override PageId Id => PageId.Dashboard;
     public override string Title => Loc.T("Connect");
@@ -96,6 +100,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     {
         if (Ports.Count <= 1 && !IsScanningPorts) _ = RefreshPortsAsync();
         if (Scan is not null) _ = Scan.RefreshAsync();
+        if (Ford is not null) _ = Ford.LoadModelsAsync();
     }
 
     [RelayCommand]

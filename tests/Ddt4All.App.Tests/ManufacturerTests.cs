@@ -17,7 +17,7 @@ namespace Ddt4All.App.Tests;
 /// <summary>VAG and BMW through the real services, pages and the built-in simulators; and Renault left as it was.</summary>
 public class ManufacturerTests
 {
-    private sealed class RealApp : IDisposable
+    internal sealed class RealApp : IDisposable
     {
         private readonly string _home = Path.Combine(Path.GetTempPath(), "ddt4all-maker-" + Guid.NewGuid().ToString("N"));
         public AutoDialogs Dialogs { get; } = new();
@@ -26,11 +26,11 @@ public class ManufacturerTests
         public MainWindow Window { get; }
         public string SettingsPath => Path.Combine(_home, "settings.json");
 
-        public RealApp(string maker = "renault", string theme = "light")
+        public RealApp(string maker = "renault", string theme = "light", IFilePickerService? files = null)
         {
             Directory.CreateDirectory(_home);
             File.WriteAllText(SettingsPath, $"{{\"language\":\"en\",\"theme\":\"{theme}\",\"manufacturer\":\"{maker}\"}}");
-            Services = AppHost.Create(new AppHostOptions { SettingsPath = SettingsPath, FileLogging = false, Dialogs = Dialogs });
+            Services = AppHost.Create(new AppHostOptions { SettingsPath = SettingsPath, FileLogging = false, Dialogs = Dialogs, FilePicker = files });
             var settings = Services.GetRequiredService<ISettingsService>();
             Services.GetRequiredService<IThemeService>().Apply(theme, "blue");
             Main = Services.GetRequiredService<MainWindowViewModel>();

@@ -19,6 +19,8 @@ public interface IFilePickerService
 {
     Task<string?> PickFileAsync(string title, params (string Name, string[] Patterns)[] filters);
     Task<string?> PickFolderAsync(string title);
+    /// <summary>Where to save a file; null when cancelled. The system dialog asks before replacing one.</summary>
+    Task<string?> PickSaveFileAsync(string title, string suggestedName, params (string Name, string[] Patterns)[] filters);
 }
 
 internal static class WindowLocator
@@ -72,6 +74,18 @@ public sealed class FilePickerService : IFilePickerService
         };
         var res = await sp.OpenFilePickerAsync(opts);
         return res.Count > 0 ? res[0].TryGetLocalPath() : null;
+    }
+
+    public async Task<string?> PickSaveFileAsync(string title, string suggestedName, params (string Name, string[] Patterns)[] filters)
+    {
+        var sp = WindowLocator.Main?.StorageProvider;
+        if (sp is null) return null;
+        var res = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title, SuggestedFileName = suggestedName, ShowOverwritePrompt = true,
+            FileTypeChoices = filters.Select(f => new FilePickerFileType(f.Name) { Patterns = f.Patterns }).ToArray(),
+        });
+        return res?.TryGetLocalPath();
     }
 
     public async Task<string?> PickFolderAsync(string title)

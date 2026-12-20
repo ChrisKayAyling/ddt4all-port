@@ -19,6 +19,7 @@ public sealed class ManufacturerCatalogService : IEcuCatalogService, IDisposable
         _inner = inner; _maker = maker;
         inner.Changed += () => Changed?.Invoke();
         maker.Changed += () => Changed?.Invoke();
+        maker.ModulesChanged += () => Changed?.Invoke();
     }
 
     public event Action? Changed;
@@ -52,10 +53,14 @@ public sealed class ManufacturerCatalogService : IEcuCatalogService, IDisposable
         return new EcuCatalog(rows, [], ["CAN"]);
     }
 
-    /// <summary>"CAN 715 -> 77F", with the address byte for BMW.</summary>
+    /// <summary>"CAN 715 -> 77F", with the address byte for BMW and the bus for Ford.</summary>
     internal static string CanIds(ModuleDefinition m) =>
         m.Bus.Protocol == Ddt4All.Comms.EcuProtocol.VwTp20 ? $"TP2.0 {m.Bus.FuncAddress:X2}" :
-        m.Bus.ExtAddress is { } ext ? $"CAN {m.Bus.TxHex} [{ext:X2}] -> {m.Bus.RxHex}" : $"CAN {m.Bus.TxHex} -> {m.Bus.RxHex}";
+        m.Bus.ExtAddress is { } ext ? $"CAN {m.Bus.TxHex} [{ext:X2}] -> {m.Bus.RxHex}" : $"{BusName(m)} {m.Bus.TxHex} -> {m.Bus.RxHex}";
+
+    /// <summary>"CAN", or the name of the bus for makers with two of them.</summary>
+    private static string BusName(ModuleDefinition m) =>
+        !ManufacturerRegistry.Get(m.Manufacturer).HasMsCan ? "CAN" : m.Bus.Speed == Ddt4All.Comms.CanSpeed.Kbps125 ? "MS-CAN" : "HS-CAN";
 
     public void Dispose() => (_inner as IDisposable)?.Dispose();
 }

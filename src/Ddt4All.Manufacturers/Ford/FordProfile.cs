@@ -13,7 +13,10 @@ public sealed class FordProfile : ManufacturerProfile
     public override string SettingsId => "ford";
     public override string Name => "Ford";
 
-    public override IReadOnlyList<ModuleDefinition> Modules { get; } = FordModules.Known.Concat(FordModules.CoreOnOtherBus).ToArray();
+    private static readonly ModuleDefinition[] Named = [.. FordModules.Known, .. FordModules.CoreOnOtherBus];
+    /// <summary>The named units, and the others the chosen model has values for.</summary>
+    public override IReadOnlyList<ModuleDefinition> Modules => SignalSet is not { } set ? Named
+        : Named.Concat(set.Modules.Where(h => h is >= 0x600 and < 0x7F8 && Named.All(m => m.Bus.TxId != h)).Select(h => FordModules.Get(h, false))).ToArray();
 
     /// <summary>The common units on both buses, plus those the chosen model has values for. HS-CAN comes first, so a manual switch is moved once.</summary>
     public override IReadOnlyList<ModuleDefinition> QuickScanModules

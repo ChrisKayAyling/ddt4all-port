@@ -40,7 +40,7 @@ public sealed class SimulatedVehicle : IAsyncDisposable
         return Create(bus, names);
     }
 
-    /// <summary>A simulated adapter in front of a ready-made bus (the VAG and BMW simulators).</summary>
+    /// <summary>A simulated adapter in front of a ready-made bus (the simulators of the module-based makers).</summary>
     public static SimulatedVehicle Create(SimulatedBus bus) => Create(bus, bus.Ecus.Select(e => e.Name).ToArray());
 
     private static SimulatedVehicle Create(SimulatedBus bus, IReadOnlyList<string> names)

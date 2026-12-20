@@ -79,14 +79,15 @@ public sealed class TrafficProxy : IAsyncDisposable
         {
             int n = await stream.ReadAsync(buf, ct).ConfigureAwait(false);
             if (n == 0) return;
-            await _adapter!.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);     // pass through first, log afterwards
-            BytesToAdapter += n;
+            // logged before it is passed on: the answer may be back, and logged, before this task runs again
             foreach (var (kind, text) in split.Feed(buf.AsSpan(0, n)))
             {
                 _log.Add('>', text);
                 var baud = BaudChange(text);
                 if (baud > 0) _pendingBaud = baud;
             }
+            await _adapter!.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
+            BytesToAdapter += n;
         }
     }
 
@@ -98,18 +99,20 @@ public sealed class TrafficProxy : IAsyncDisposable
         {
             int n = await _adapter!.ReadAsync(buf, ct).ConfigureAwait(false);
             if (n == 0) return;
-            await stream.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-            BytesFromAdapter += n;
+            int newBaud = 0;
             foreach (var (kind, text) in split.Feed(buf.AsSpan(0, n)))
             {
                 _log.Add(kind == 'P' ? 'P' : '<', text);
                 if (kind == 'L' && _pendingBaud > 0 && text.Trim().Equals("OK", StringComparison.OrdinalIgnoreCase))
-                {
-                    // the adapter has accepted a UART speed change (ATBRD / STSBR): follow it so both ends keep talking
-                    int baud = _pendingBaud; _pendingBaud = 0;
-                    await _adapter.SetBaudRateAsync(baud, ct).ConfigureAwait(false);
-                    _log.Add('i', $"Adapter UART speed changed to {baud}");
-                }
+                { newBaud = _pendingBaud; _pendingBaud = 0; }
+            }
+            await stream.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
+            BytesFromAdapter += n;
+            if (newBaud > 0)
+            {
+                // the adapter has accepted a UART speed change (ATBRD / STSBR): follow it so both ends keep talking
+                await _adapter.SetBaudRateAsync(newBaud, ct).ConfigureAwait(false);
+                _log.Add('i', $"Adapter UART speed changed to {newBaud}");
             }
         }
     }

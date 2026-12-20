@@ -12,6 +12,9 @@ public interface IManufacturerService
     /// <summary>Selects and persists a maker. UI code goes through <c>MainWindowViewModel</c>, which also closes the open ECU.</summary>
     void Set(ManufacturerProfile profile);
     event Action? Changed;
+    /// <summary>The module list or the values of the current maker changed (another vehicle model was chosen).</summary>
+    event Action? ModulesChanged;
+    void NotifyModulesChanged();
 }
 
 public sealed class ManufacturerService : IManufacturerService
@@ -31,6 +34,8 @@ public sealed class ManufacturerService : IManufacturerService
     public IReadOnlyList<ManufacturerProfile> All => ManufacturerRegistry.All;
     public ManufacturerProfile Current { get; private set; }
     public event Action? Changed;
+    public event Action? ModulesChanged;
+    public void NotifyModulesChanged() => ModulesChanged?.Invoke();
 
     public void Set(ManufacturerProfile profile)
     {
@@ -41,5 +46,9 @@ public sealed class ManufacturerService : IManufacturerService
         Changed?.Invoke();
     }
 
-    private void Apply() => _state.ClearNeedsExpertMode = !Current.UsesDefinitionDatabase;
+    private void Apply()
+    {
+        _state.ClearNeedsExpertMode = !Current.UsesDefinitionDatabase;
+        _state.AllowObdRequests = Current.UsesObdRequests;
+    }
 }

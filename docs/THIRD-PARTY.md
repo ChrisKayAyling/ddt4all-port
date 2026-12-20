@@ -6,6 +6,11 @@
 | Texts of VW P1xxx codes (capitalisation changed) | `src/Ddt4All.Manufacturers/Data/dtc-vag.json` | [dtc-database](https://github.com/Wal33D/dtc-database) | MIT, below |
 | Identifiers and scaling of VW group live values | `src/Ddt4All.Manufacturers/Vag/VagLiveValues.cs` | [OBDb](https://github.com/OBDb), by its contributors; selected and renamed | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Formulas of VW measuring blocks | `src/Ddt4All.Core/Codec/KwpMeasuringValue.cs` | [KLineKWP1281Lib](https://github.com/domnulvlad/KLineKWP1281Lib), [blafusel.de](https://www.blafusel.de/) | GPL-3.0 |
+| Ford live values per model | `src/Ddt4All.Manufacturers/Ford/Definitions/Pids/` | [OBDb](https://github.com/OBDb), by its contributors; converted to compact JSON | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Ford option names of SYNC 3 and SYNC 4 | `src/Ddt4All.Manufacturers/Ford/Definitions/Coding/apim-*.json` | [apim-asbuilt-decode](https://github.com/consp/apim-asbuilt-decode) | GPL-3.0 |
+| Ford option names of the other modules | `src/Ddt4All.Manufacturers/Ford/Definitions/Coding/cyan-*.json` | [CyanLabs As-Built Database](https://cyanlabs.net/asbuilt-db/), credit to the CyanLabs community | free to use |
+
+Online service, used only on request: the VIN decoder [NHTSA vPIC](https://vpic.nhtsa.dot.gov/).
 
 The texts of VW's five-digit numbers were written for this project. The numbers and part designations were checked against public lists; no label files or texts of commercial diagnostic software were copied.
 
